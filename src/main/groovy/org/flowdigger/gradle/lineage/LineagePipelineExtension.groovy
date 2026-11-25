@@ -3,30 +3,61 @@ package org.flowdigger.gradle.lineage
 class LineagePipelineExtension {
     String sourceRoot
     String buildRoot
-    String lineageBuildRoot
     Boolean skipLineageValidations
+    Boolean verifyVreJavaLineageCoverage = false
     List<String> schemaNames = []
     String architectureModelFile
     String architectureProcessedFile
     String appSticherStylesheet
+    LineageDefaults defaults
 
     final ReposConfig repos = new ReposConfig()
+    final LineageProfiles profiles = new LineageProfiles()
+    final LineageStages stages = new LineageStages(LineageStages.UNIFORM_STAGES)
+    final LineageArchitecture architecture = new LineageArchitecture()
+
+    void setAppSticherStylesheet(Object value) {
+        this.@appSticherStylesheet = resolvePathValue(value)
+    }
+
+    void setArchitectureModelFile(Object value) {
+        this.@architectureModelFile = resolvePathValue(value)
+    }
+
+    void setArchitectureProcessedFile(Object value) {
+        this.@architectureProcessedFile = resolvePathValue(value)
+    }
+
+    private static String resolvePathValue(Object value) {
+        def v = value
+        if (v instanceof org.gradle.api.provider.Provider) {
+            v = v.getOrNull()
+        }
+        if (v instanceof org.gradle.api.file.FileSystemLocation) {
+            v = v.asFile
+        }
+        if (v instanceof File) {
+            return v.absolutePath
+        }
+        v?.toString()
+    }
 
     void repos(Closure<?> closure) {
-        closure.delegate = repos
-        closure.resolveStrategy = Closure.DELEGATE_FIRST
-        closure.call()
+        LineageProfiles.configure(repos, closure)
     }
 
-    void setBuildRoot(String buildRoot) {
-        this.@buildRoot = buildRoot
-        this.@lineageBuildRoot = buildRoot
+    void profiles(Closure<?> closure) {
+        LineageProfiles.configure(profiles, closure)
     }
 
-    void setLineageBuildRoot(String lineageBuildRoot) {
-        this.@lineageBuildRoot = lineageBuildRoot
-        this.@buildRoot = lineageBuildRoot
+    void stages(Closure<?> closure) {
+        LineageProfiles.configure(stages, closure)
     }
+
+    void architecture(Closure<?> closure) {
+        LineageProfiles.configure(architecture, closure)
+    }
+
 }
 
 class ReposConfig {
@@ -58,12 +89,18 @@ class RepoConfig {
 class SourceSetConfig {
     final String name
     final MutableProperty<String> parserPlugin = new MutableProperty<>()
+    final MutableProperty<String> profile = new MutableProperty<>()
     final MutableProperty<Object> sourceDirectory = new MutableProperty<>()
     final MutableListProperty<String> includes = new MutableListProperty<>()
     final MutableListProperty<String> schemas = new MutableListProperty<>()
+    final LineageStages stages = new LineageStages(LineageStages.SOURCE_STAGES)
 
     SourceSetConfig(String name) {
         this.name = name
+    }
+
+    void stages(Closure<?> closure) {
+        LineageProfiles.configure(stages, closure)
     }
 }
 

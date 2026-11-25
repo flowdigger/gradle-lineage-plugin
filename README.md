@@ -62,27 +62,28 @@ Internal wiring now split by responsibility:
 - `pipeline/{1.parse..9.publish}`: multi-project phase modules, each with own `build.gradle` + `src/main` resources and registrar code
 - `LineageGlobalTasks`: `clean`, `cleanAllLineage`, and `build -> publishLineage`
 
-Sanity coverage:
+Test coverage:
 - Gradle TestKit task-graph and clean-behavior tests
 - XML smoke tests using `gradle-xml-plugin` XSpec/Schematron tasks for representative pipeline assets
-- Unit test fixtures embed stub companion plugin IDs/tasks under per-test `buildSrc`, so TestKit scenarios run offline and do not depend on external plugin publishing
+- Lightweight TestKit fixtures use stub companion plugins. Packaged-consumer tests resolve real companion plugins and the assembled lineage jar from a temporary local Maven repository.
 
 ---
 
 ## Configure `lineagePipeline`
 
-Minimal example:
+The example uses this checkout through `pluginManagement { includeBuild('<path-to-gradle-lineage-plugin>') }`.
+Profile and stage features described here are not part of the previously published `1.0.0` release.
 
 ```groovy
 
 plugins {
   id 'base'
-  id 'org.flowdigger.lineage' version '1.0.0'
-  id 'org.flowdigger.xml' version '1.0.0'
-  id 'org.flowdigger.antlr.plsql' version '1.0.0'
-  id 'org.flowdigger.antlr.java' version '1.0.0'
-  id 'org.flowdigger.ooxml' version '1.0.0' apply false
-  id 'org.flowdigger.python' version '1.0.0' apply false
+  id 'org.flowdigger.lineage'
+  id 'org.flowdigger.xml' version '1.0.1' apply false
+  id 'org.flowdigger.antlr.plsql' version '1.0.1' apply false
+  id 'org.flowdigger.antlr.java' version '1.0.1' apply false
+  id 'org.flowdigger.ooxml' version '1.0.1' apply false
+  id 'org.flowdigger.python' version '1.0.1' apply false
 }
 
 repositories {
@@ -101,11 +102,10 @@ lineagePipeline {
   sourceRoot = gSampleSourceRoot
   buildRoot = gSampleBuildRoot
   architectureModelFile = gSampleArchitectureModelFile
-  skipLineageValidations = true
-
   repos {
     repo {
       uri.set("https://github.com/flowdigger/gradle-lineage-plugin")
+      ref.set('main')
       sourceSet('sql-sample') {
         parserPlugin.set("org.flowdigger.antlr.plsql")
         sourceDirectory.set(file('samples/java-plsql/src/main/sql'))
@@ -122,12 +122,15 @@ lineagePipeline {
 }
 ```
 
-SQL schema resolution precedence for merge/index fan-out:
-1. `sourceSet.schemas(...)` when configured
-2. top-level folders under SQL `sourceDirectory` (for example `buss/**/*.sql`, `cons/**/*.sql`)
-3. fallback `lineagePipeline.schemaNames` (compatibility, including first run before repo sync)
+Use `buildRoot` for all phase outputs. `-PbuildRoot` overrides `LINEAGE_BUILD_ROOT`,
+which overrides `lineagePipeline.buildRoot`; the default is `build/lineage-uniform`.
+The former `lineageBuildRoot` DSL property and `-PlineageBuildRoot` are removed.
 
-Root-level SQL files directly under `sourceDirectory` map to default schema `""` and are still parsed/observed, but schema-index tasks are generated only for non-empty schema names.
+For SQL, `sourceSet.schemas` takes precedence over `lineagePipeline.schemaNames` as an
+allowlist. With neither set, schema-qualified definitions or schema folders identify
+domains. An unqualified definition uses its schema folder or the single unambiguous
+configured schema; otherwise processing fails. Indexes are generated from observations,
+including on the first run after repository sync.
 
 `syncLineageRepos` clones/updates configured repositories under `sourceRoot` before parse tasks. For existing checkouts, it fetches remotes, checks out configured `ref`, then runs fast-forward `git pull` from remote.
 
@@ -138,6 +141,184 @@ When `ref.set(...)` is omitted, lineage repo `ref` is resolved with precedence:
 4. fallback `main`
 
 During `syncLineageRepo*` tasks, plugin logs selected branch source in lifecycle output.
+
+---
+
+## Profiles and stage overrides
+
+Stages through `mergeDirectFlows` use a profile per source set. Built-in profiles
+`java`, `plsql`, `tsql`, and `config` select the corresponding strategy. When
+`profile` is omitted, the final segment of `parserPlugin` selects it. Configuration
+sources set `profile` to `config` and need no parser plugin. Unknown profiles,
+strategies, stage names, and asset keys fail during configuration.
+
+Profiles may precede or follow `repos`, or be configured by an applied Gradle script.
+Strategy defaults are overridden by profile settings, then by source-set settings:
+
+```groovy
+tasks.register('prepareJavaMetadata')
+
+lineagePipeline {
+  repos {
+    repo {
+      uri.set('https://example.invalid/repository.git')
+      ref.set('main')
+      sourceSet('app') {
+        parserPlugin.set('org.flowdigger.antlr.java') // selects profile 'java'
+        sourceDirectory.set('.')
+        includes.set(['src/main/**/*.java'])
+      }
+      sourceSet('database') {
+        parserPlugin.set('org.flowdigger.antlr.plsql')
+        profile.set('plsql')
+        sourceDirectory.set('database')
+        schemas.set(['alpha', 'beta'])
+        includes.set(['**/*.sql'])
+      }
+      sourceSet('config') {
+        profile.set('config')
+        sourceDirectory.set('configuration')
+        includes.set(['**/*.xml'])
+      }
+    }
+  }
+  profiles {
+    profile('java') {
+      stages {
+        stage('deriveDirectFlows') {
+          dependsOn('prepareJavaMetadata')
+          stylesheet('directFlow', defaults.file('3.direct-flow/xsl/direct-flow-java-merged.xsl'))
+        }
+      }
+    }
+    profile('plsql') {
+      stages {
+        stage('mergeDirectFlows') {
+          stylesheet('callTree', file('src/main/xsl/my-call-tree.xsl'))
+        }
+      }
+    }
+    profile('my-java') { strategy.set('java') }
+  }
+  stages {
+    stage('stitchLineage') {
+      stylesheet('generateApps', file('src/main/xsl/my-call-app.xsl'))
+    }
+  }
+}
+```
+
+Changing a built-in profile retains its other defaults. A custom profile must set
+`strategy`. Java, PL/SQL, and T-SQL strategies require their matching parser plugin.
+The uniform `stitchLineage` `generateApps` override takes precedence over the
+legacy `appSticherStylesheet` setting.
+
+Use `dependsOn` to add prerequisites. Use `replaceWith` to replace a stage with a
+task name, task path, `Task`, or `TaskProvider`. Declare the output provider so the
+next stage can consume it:
+
+```groovy
+def parsed = layout.buildDirectory.dir('custom/java-ast')
+def myParser = tasks.register('myParser') {
+  outputs.dir(parsed)
+  doLast { parsed.get().asFile.mkdirs() /* write parser output here */ }
+}
+lineagePipeline.profiles {
+  profile('java') {
+    stages {
+      stage('parseLineageSources') {
+        replaceWith(myParser)
+        outputDirectory.set(parsed)
+      }
+    }
+  }
+}
+```
+
+Every replacement in stages 1-5 declares `outputDirectory`; uniform
+`stitchLineage`, `exportGraphML`, and `exportRDF` declare `outputFile`;
+`validateLineage`, `exportLineageArtifacts`, and `publishLineage` declare
+`outputDirectory`. Missing outputs fail. Source-set SQL merge replacements also
+produce `sql-index/{call-tree,procedure,table-index}.<schema>.{xml,xir}` in their
+output directory. Replacement tasks cannot also specify assets or parameters
+that would be ignored. SQL observation replacements still pass through domain
+normalization.
+
+`parameter('name', value)` configures the stage's primary task; use
+`parameter('subtask::name', value)` for an auxiliary transform. Source-stage
+subtask names are `normalizeDomain`, `mergeJava`, and `collect` where applicable;
+uniform subtask names are `generateApps`, `postProcessApps`, `json`,
+`appGraphML`, `appRDF`, `layout`, and `appJson`. Parameters on XSLT/XQuery tasks
+are passed to the transform; parameters on other tasks set matching task properties.
+Configure parser paths with the source set's `sourceDirectory` and the stage's
+`outputDirectory`, not task parameters. Parser `targetExtension` accepts `.xir` or
+an extension ending in `.xml`; both formats feed the built-in observation stages.
+SQL parsers log individual parse failures and continue by default; failed inputs
+produce no AST or downstream flow. Set `parameter('failOnError', true)` to fail
+the build instead.
+
+### Asset keys
+
+Use `stylesheet`, `schema`, `query`, or `asset` with the following keys:
+
+| Scope and stage | Keys |
+|---|---|
+| Source `extractLineageObservations` | `observe` (Java/SQL), `normalizeDomain` (SQL), `configuration` (config) |
+| Source `deriveDirectFlows` | `directFlow`; Java also `mergeJava`, `seed` |
+| Source `validateDirectFlows` | `collect`, `seed`, `schema` |
+| Source `mergeDirectFlows` | `collect`, `seed`, `merge`; SQL also `tableIndex`, `procedureIndex`, `callTree`, `tableSeed`, `procedureSeed`, `callTreeSeed`, `indexCoordinator` |
+| Uniform `extractLineageObservations` | `implicitConfiguration`, `docTables` |
+| Uniform `validateDirectFlows` | `collect`, `seed`, `schema` |
+| Uniform `mergeDirectFlows` | `collect`, `seed`, `merge` |
+| Uniform `stitchLineage` | `generateApps`, `postProcessApps`, `stitchLineage` |
+| Uniform `validateLineage` | `schema` |
+| Uniform `exportGraphML`, `exportRDF` | `stylesheet` |
+| Uniform `exportLineageArtifacts` | `json`, `appGraphML`, `appRDF`, `layoutScript`, `appJsonScript`, `requirements` |
+
+Uniform entries for `extractLineageObservations`, `validateDirectFlows`, and
+`mergeDirectFlows` customize aggregate assets only. Configure task replacements,
+parameters, and outputs for those stages per profile or source set. All source
+sets contributing to the same SQL schema must use compatible index assets.
+
+### Configuration and architecture
+
+Configuration sources use XSLT by default. To use XQuery, configure the observation
+stage with `transform.set('xquery')` and `query('configuration', file('config.xq'))`.
+Each source is transformed independently; colliding output paths fail. With no
+explicit config source set, `${sourceRoot}/configuration` remains the implicit
+input. Supply a custom transform when configuration is already in the desired form.
+
+`architectureModelFile` normally points to an already-converted model. Set
+`architecture { inputFormat.set('archimate-exchange') }` to convert ArchiMate
+Open Exchange XML with the bundled stylesheet; override it with
+`architecture.stylesheet.set(...)`. `architecture.dependsOn(...)` can prepare an
+input from a native `.archimate` model using an external task.
+
+The default app stitcher interprets application components, database calls,
+schema indexes, and distribution metadata. A distribution can reference a
+transformed configuration class:
+
+```xml
+<distribution-definition>
+  <class class-code="MOVE" source-schema="alpha" target-schema="beta">
+    <transfer source-table="output" target-table="input"/>
+  </class>
+</distribution-definition>
+```
+
+Each SQL schema is an isolated sub-domain: SQL call trees, table/procedure
+indexes, and direct flows do not cross schemas. The uniform stitcher connects
+domains only through explicit architecture/configuration declarations, preserves
+their evidence, and marks missing endpoints `UNRESOLVED`. Same-schema definitions
+across repositories are merged; conflicting definitions fail.
+An unconfigured single call qualifier may mean a package or an external schema.
+It is reported as ambiguous; a matching same-domain package call is marked
+`APPROXIMATE` in the call tree. Use an explicit schema-qualified package call to
+remove that ambiguity.
+
+General validation is enabled by default. Project-specific VRE Java coverage is
+opt-in with `verifyVreJavaLineageCoverage = true` or
+`-PverifyVreJavaLineageCoverage=true`.
 
 ---
 
@@ -195,7 +376,7 @@ SKIP_LINEAGE_VALIDATIONS=true ./gradlew publishLineage
 
 | Phase | Main objective | Key outputs |
 |---|---|---|
-| `1.parse` | Parse syntax only | `1.parse/sql/ast`, `1.parse/java/*/ast` |
+| `1.parse` | Parse syntax only | `1.parse/sql/*/ast`, `1.parse/java/*/ast` |
 | `2.observe` | Extract semantic observations | `2.observe/{sql,java,configuration,ooxml}` |
 | `3.direct-flow` | Derive immediate `source -> operation -> target` flow | `3.direct-flow/{sql,java}` |
 | `4.validate-direct-flow` | Schematron validation (fail-fast) | `4.validate-direct-flow/direct-flows.xml` + reports |
@@ -204,6 +385,66 @@ SKIP_LINEAGE_VALIDATIONS=true ./gradlew publishLineage
 | `7.validate-lineage` | Validate stitched lineage | `7.validate-lineage/*` |
 | `8.export` | Produce projections + layout | `8.export/{graphml,rdf,json,graph}` + app projections |
 | `9.publish` | Package final artifacts | `9.publish/artifacts` |
+
+---
+
+## Narrative sync contract
+
+For keeping article narrative in lockstep with implementation details, use:
+
+`NARRATIVE-RUNTIME-CONTRACT.md`
+
+It captures runtime-truth for phase outputs, precedence rules, constraints, validation gates, and operations behavior.
+
+---
+
+## Default assets (stylesheets, Schematron, seeds, Python)
+
+All default pipeline assets ship inside the plugin jar. On first use they are extracted to
+`<rootProject>/.gradle/lineage-assets/<content-hash>/` with the original relative layout,
+so `xsl:include`/`xsl:import` between defaults keeps working.
+
+Reference them by logical path `<phase>/<kind>/<file>` (kinds: `xsl`, `schematron`, `xml`, `python`):
+
+```groovy
+lineagePipeline {
+  // Provider<RegularFile>; accepted directly by path properties
+  appSticherStylesheet = defaults.file('6.stitch/xsl/call-app.xsl')
+}
+
+// Directory provider, e.g. as import base for custom stylesheets
+def sqlXsl = lineagePipeline.defaults.dir('2.observe/xsl/sql')
+
+// List all available logical paths
+println lineagePipeline.defaults.list()
+```
+
+Unknown paths fail with the list of available assets.
+
+Extend a default instead of copying it: generate a small wrapper that imports the default and includes your overrides. Included templates win over imported templates. The extracted path contains a content hash that changes on plugin upgrade, so never hard-code it:
+
+```groovy
+def callAppDefault = lineagePipeline.defaults.file('6.stitch/xsl/call-app.xsl').get().asFile
+def callAppWrapper = layout.buildDirectory.file('lineage-xsl/call-app.xsl').get().asFile
+callAppWrapper.parentFile.mkdirs()
+callAppWrapper.text = """<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:import href="${callAppDefault.toURI()}"/>
+  <xsl:include href="${file('src/main/xsl/call-app-overrides.xsl').toURI()}"/>
+</xsl:stylesheet>
+"""
+
+lineagePipeline {
+  appSticherStylesheet = callAppWrapper
+}
+```
+
+Asset root precedence:
+1. `-PlineagePluginPipelineRoot=<plugin>/pipeline` or `LINEAGE_PLUGIN_PIPELINE_ROOT` (plugin source checkout)
+2. included build of this plugin (`includeBuild('../gradle-lineage-plugin')`)
+3. legacy `<rootProject>/build-logic/pipeline` when present
+4. packaged assets (default for published plugin)
+
+Run with `--info` to log the selected asset root.
 
 ---
 
@@ -231,11 +472,11 @@ External task names and output contracts remain stable (`observeSql*`, `observeJ
   - `4.validate-direct-flow/direct-flows.xml`
   - `5.merge/direct-flows.merged.xml`
   - `6.stitch/stitched-lineage.xml`
-- `call-app.xsl` consumes SQL index contract from `5.merge/sql-index`:
-  - `call-tree.{schema}.xir`
-  - `procedure.{schema}.xir`
-  - `table-index.{schema}.xir`
-- Java lineage currently models class-to-class flow (`invokes`, `instantiates`), not field-level lineage.
+- `call-app.xsl` consumes `call-tree.{schema}`, `procedure.{schema}`, and
+  `table-index.{schema}` indexes in XML or XIR.
+- Java flows include class calls/instantiations and scoped field, parameter, local,
+  argument, and return relationships. Object identity and interprocedural resolution
+  are conservative; uncertain relationships carry `APPROXIMATE` or `UNRESOLVED`.
 - Per-processor app outputs are exported from `lineage/app/xir` during `8.export`.
 
 ---
@@ -247,6 +488,13 @@ External task names and output contracts remain stable (`observeSql*`, `observeJ
 ```
 
 Removes `2.observe` through `9.publish` and keeps `1.parse` (expensive parse cache).
+
+Managed batch stages record generated files under `1.parse/.lineage-managed` and
+remove recorded outputs when their inputs disappear. Existing outputs from before
+these manifests were introduced are not owned and cannot be pruned safely. On
+upgrade, run `cleanAllLineage` once or remove obsolete outputs manually. Replacement
+tasks manage their own outputs. A source directory missing on the first run fails;
+if a previously processed directory disappears, its recorded outputs are pruned.
 
 Full wipe including parse:
 
@@ -272,12 +520,20 @@ build/lineage-uniform/5.merge/sql-index
 ```
 
 **Observe phase fails on docs/config inputs**  
-- `docs/active` and `docs/fd` OOXML observe tasks now auto-skip when folders are missing or contain no OOXML files.
-- `configuration` inputs are still expected when `generateConfiguration` runs.
+Check source paths and configuration transform input format. Empty configuration
+directories produce no configuration observations.
+
+**Configuration cache cannot be reloaded**
+
+`org.flowdigger.ooxml` version `1.0.1` retains JAXB state in its canonicalization
+tasks, which prevents Gradle from reloading the configuration cache when those
+tasks are in the graph, even with no documents. Run with
+`--no-configuration-cache` until a compatible OOXML plugin is available. Do not
+exclude the document tasks if documents may be produced during the build.
 
 **Long parse times / memory pressure**  
 Tune parser concurrency in conventions plugin:
 
 ```text
-build-logic/src/main/groovy/org/flowdigger/lineage/LineageConventionsPlugin.groovy
+pipeline/1.parse/src/main/groovy/org/flowdigger/gradle/lineage/pipeline/step1/Step1ParseTasksRegistrar.groovy
 ```

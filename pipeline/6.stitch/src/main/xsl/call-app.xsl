@@ -14,7 +14,15 @@
                 exclude-result-prefixes="xs fn" expand-text="yes" version="3.0">
 
     <xsl:param name="work-uri"/>
+    <xsl:param name="configuration-uri" as="xs:string" select="''"/>
+    <xsl:param name="direct-flows-uri" as="xs:string" select="''"/>
+    <xsl:param name="java-source-map-uri" as="xs:string" select="''"/>
     <xsl:param name="output-ext">xml</xsl:param>
+    <xsl:variable name="configuration-docs" as="document-node()*"
+                  select="if ($configuration-uri ne '') then collection($configuration-uri) else ()"/>
+    <xsl:variable name="direct-flows" as="element(direct-flow)*"
+                  select="if ($direct-flows-uri ne '' and doc-available($direct-flows-uri))
+                          then doc($direct-flows-uri)/direct-flows-merged/direct-flow else ()"/>
 
     <xsl:output method="xml" indent="yes"/>
     <xsl:strip-space elements="*"/>
@@ -90,10 +98,49 @@
     -->
     <xsl:template match="calls">
         <xsl:variable name="db" select="ancestor::database[1]/@name"/>
-        <!-- <xsl:sequence select="fn:emit-calls($db,self::calls)"/> -->
+        <xsl:sequence select="fn:emit-calls(string($db), .)"/>
     </xsl:template>
 
+    <xsl:template match="distribution">
+        <xsl:variable name="code" select="string((@class-code, @class)[1])"/>
+        <xsl:variable name="definitions" select="$configuration-docs/*[local-name() = 'distribution-definition']
+                /class[@class-code = $code]"/>
+        <xsl:if test="count($definitions) gt 1 and
+                (some $definition in tail($definitions) satisfies not(deep-equal($definitions[1], $definition)))">
+            <xsl:sequence select="error(QName('urn:uniform-lineage', 'conflicting-distribution'),
+                    concat('Conflicting configuration for distribution ', $code))"/>
+        </xsl:if>
+        <xsl:variable name="definition" select="if (@source-schema and @target-schema) then . else $definitions[1]"/>
+        <distribution class-code="{$code}" resolution-status="{if ($definition) then 'DECLARED' else 'UNRESOLVED'}">
+            <xsl:copy-of select="@* except (@class-code, @class, @source-schema, @target-schema, @resolution-status)"/>
+            <xsl:copy-of select="$definition/(@source-schema | @target-schema)"/>
+            <xsl:apply-templates select="$definition/transfer"/>
+        </distribution>
+    </xsl:template>
 
+    <xsl:template match="transfer">
+        <xsl:variable name="source-schema" select="string((@source-schema, ../@source-schema)[1])"/>
+        <xsl:variable name="target-schema" select="string((@target-schema, ../@target-schema)[1])"/>
+        <xsl:variable name="source" select="if ($source-schema ne '' and @source-table)
+                then fn:qualified-object($source-schema, @source-table) else ''"/>
+        <xsl:variable name="target" select="if ($target-schema ne '' and @target-table)
+                then fn:qualified-object($target-schema, @target-table) else ''"/>
+        <xsl:variable name="source-resolved" select="$source ne '' and $direct-flows/(@source | @target) ! lower-case(.) = $source"/>
+        <xsl:variable name="target-resolved" select="$target ne '' and $direct-flows/(@source | @target) ! lower-case(.) = $target"/>
+        <xsl:copy>
+            <xsl:copy-of select="@* except (@source-resolution, @target-resolution, @resolution-status)"/>
+            <xsl:attribute name="source-resolution" select="if ($source-resolved) then 'RESOLVED' else 'UNRESOLVED'"/>
+            <xsl:attribute name="target-resolution" select="if ($target-resolved) then 'RESOLVED' else 'UNRESOLVED'"/>
+            <xsl:attribute name="resolution-status" select="if ($source-resolved and $target-resolved) then 'DECLARED' else 'UNRESOLVED'"/>
+            <evidence ref="{concat(string((document-uri(root(.)), base-uri(.))[1]), '#distribution/',
+                                    encode-for-uri(string((../@class-code, ../@class)[1])))}"/>
+            <xsl:if test="$source ne '' and $target ne ''">
+                <r:to name="{$target}">
+                    <r:from name="{$source}"/>
+                </r:to>
+            </xsl:if>
+        </xsl:copy>
+    </xsl:template>
 
     <!--
     Merge multiple database entries with same name
@@ -205,9 +252,23 @@
         <xsl:param name="value" as="xs:string?"/>
         <xsl:sequence select="lower-case(normalize-space($value))"/>
     </xsl:function>
+    <xsl:function name="fn:qualified-object" as="xs:string">
+        <xsl:param name="schema" as="xs:string"/>
+        <xsl:param name="object" as="xs:string"/>
+        <xsl:variable name="domain" select="fn:norm($schema)"/>
+        <xsl:variable name="name" select="fn:norm($object)"/>
+        <xsl:sequence select="if (contains($name, '.') and not(starts-with($name, concat($domain, '.'))))
+                then error(QName('urn:uniform-lineage', 'conflicting-declaration-schema'),
+                           concat('Declared object ', $name, ' does not belong to schema ', $domain))
+                else if (starts-with($name, concat($domain, '.'))) then $name
+                else concat($domain, '.', $name)"/>
+    </xsl:function>
     <xsl:function name="fn:java-flow-uri" as="xs:string">
         <xsl:param name="domain" as="xs:string?"/>
         <xsl:variable name="normalized-domain" select="fn:norm($domain)"/>
+        <xsl:variable name="configured-uri" select="if ($java-source-map-uri ne '' and doc-available($java-source-map-uri))
+                then string(doc($java-source-map-uri)/sources/source[fn:norm(@domain) = $normalized-domain][1]/@uri)
+                else ''"/>
         <xsl:variable name="trimmed-work-uri" select="replace($work-uri,'/+$','/')"/>
         <xsl:variable name="java-base-uri"
                       select="
@@ -218,6 +279,7 @@
         <xsl:sequence
                 select="if ($normalized-domain eq '')
                         then ''
+                        else if ($configured-uri ne '') then $configured-uri
                         else $java-base-uri || $normalized-domain || '/'"/>
     </xsl:function>
     <xsl:function name="fn:java-expand-class" as="xs:string">
@@ -279,9 +341,55 @@
 
 
     <xsl:function name="fn:emit-calls">
-        <xsl:param name="db"/>
-        <xsl:param name="calls"/>
-        <xsl:sequence select="()"/>
+        <xsl:param name="db" as="xs:string"/>
+        <xsl:param name="calls" as="element(calls)"/>
+        <xsl:variable name="tree-index" select="fn:res($db, 'call-tree')"/>
+        <xsl:variable name="procedure-index" select="fn:res($db, 'procedure')"/>
+        <xsl:variable name="table-index" select="fn:res($db, 'table-index')"/>
+        <xsl:variable name="trees" as="element(call)*">
+            <xsl:for-each select="distinct-values($calls//call/@name ! string(.))">
+                <xsl:sort select="."/>
+                <xsl:variable name="name" select="."/>
+                <xsl:choose>
+                    <xsl:when test="$tree-index//call[@name = $name]">
+                        <xsl:sequence select="($tree-index//call[@name = $name])[1]"/>
+                    </xsl:when>
+                    <xsl:otherwise>
+                        <call name="{$name}" resolution-status="UNRESOLVED"/>
+                    </xsl:otherwise>
+                </xsl:choose>
+            </xsl:for-each>
+        </xsl:variable>
+        <calls><xsl:sequence select="$trees"/></calls>
+        <xsl:variable name="procedure-section" as="element(procedure)*">
+            <xsl:for-each select="sort(distinct-values($trees/descendant-or-self::call/@name ! string(.)))">
+                <xsl:variable name="name" select="."/>
+                <xsl:variable name="procedure" select="$procedure-index//l:procedure[@name = $name][1]"/>
+                <procedure name="{$name}" resolution-status="{if ($procedure) then 'PROVEN' else 'UNRESOLVED'}">
+                    <xsl:copy-of select="$procedure/@* except ($procedure/@name, $procedure/@resolution-status)"/>
+                    <xsl:apply-templates select="$procedure/l:referenced-tables"/>
+                    <xsl:if test="$procedure/r:graph">
+                        <r:graph>
+                            <xsl:for-each select="$procedure/r:graph/r:to">
+                                <r:to name="{lower-case($db)}.{lower-case(@name)}">
+                                    <xsl:for-each select="r:from">
+                                        <r:from name="{lower-case($db)}.{lower-case(@name)}"/>
+                                    </xsl:for-each>
+                                </r:to>
+                            </xsl:for-each>
+                        </r:graph>
+                    </xsl:if>
+                    <xsl:copy-of select="$direct-flows[@schema = $db and @procedure = $name]/evidence"/>
+                </procedure>
+            </xsl:for-each>
+        </xsl:variable>
+        <procedures><xsl:sequence select="$procedure-section"/></procedures>
+        <tables>
+            <xsl:for-each select="sort(distinct-values($procedure-section//table/@name ! string(.)))">
+                <xsl:variable name="table" select="."/>
+                <xsl:copy-of select="$table-index//table[@name = $table]"/>
+            </xsl:for-each>
+        </tables>
     </xsl:function>
 
 

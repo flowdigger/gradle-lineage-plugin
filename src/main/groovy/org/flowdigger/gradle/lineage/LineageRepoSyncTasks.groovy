@@ -7,29 +7,14 @@ class LineageRepoSyncTasks {
         def repos = (cfg.repos ?: []) as List<Map<String, Object>>
         repos.each { repo ->
             def taskSuffix = LineageTaskNames.toTaskSuffix(repo.name.toString())
-            project.tasks.register("syncLineageRepo${taskSuffix}") {
-                group = "lineage"
-                description = "Clone or update lineage source repo ${repo.uri} at ref ${repo.ref}."
-                doLast {
-                    def repoDir = project.file(repo.directory.toString())
-                    project.logger.lifecycle("Lineage repo ${repo.name}: using ref '${repo.ref}' (${repo.refSource ?: 'repo.ref'}).")
-                    if (!repoDir.exists()) {
-                        repoDir.parentFile.mkdirs()
-                        project.providers.exec {
-                            commandLine("git", "clone", "--branch", repo.ref.toString(), repo.uri.toString(), repoDir.absolutePath)
-                        }.result.get().assertNormalExitValue()
-                    } else {
-                        project.providers.exec {
-                            commandLine("git", "-C", repoDir.absolutePath, "fetch", "--all", "--prune")
-                        }.result.get().assertNormalExitValue()
-                        project.providers.exec {
-                            commandLine("git", "-C", repoDir.absolutePath, "checkout", repo.ref.toString())
-                        }.result.get().assertNormalExitValue()
-                        project.providers.exec {
-                            commandLine("git", "-C", repoDir.absolutePath, "pull", "--ff-only", "origin", repo.ref.toString())
-                        }.result.get().assertNormalExitValue()
-                    }
-                }
+            project.tasks.register("syncLineageRepo${taskSuffix}", SyncLineageRepoTask) { task ->
+                task.group = "lineage"
+                task.description = "Clone or update lineage source repo ${repo.uri} at ref ${repo.ref}."
+                task.repoName.set(repo.name.toString())
+                task.repoUri.set(repo.uri.toString())
+                task.repoRef.set(repo.ref.toString())
+                task.refSource.set((repo.refSource ?: 'repo.ref').toString())
+                task.checkoutDirectory.set(project.file(repo.directory.toString()))
             }
         }
 

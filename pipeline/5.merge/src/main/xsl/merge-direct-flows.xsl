@@ -16,7 +16,7 @@
                              derivation-rule="{$sample/@derivation-rule}"
                              resolution-status="{$sample/@resolution-status}"
                              occurrences="{count(current-group())}">
-                    <xsl:copy-of select="$sample/@*[name() = ('language','artifact','procedure')]"/>
+                    <xsl:copy-of select="$sample/@*[name() = ('language','artifact','procedure','schema','source-fqn','target-fqn')]"/>
                     <xsl:for-each-group select="current-group()/evidence/@ref" group-by="string(.)">
                         <xsl:sort select="current-grouping-key()"/>
                         <evidence ref="{current-grouping-key()}"/>

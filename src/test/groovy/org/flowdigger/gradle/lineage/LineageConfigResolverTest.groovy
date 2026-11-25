@@ -1,10 +1,13 @@
 package org.flowdigger.gradle.lineage
 
+import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 import static org.junit.jupiter.api.Assertions.assertEquals
+import static org.junit.jupiter.api.Assertions.assertThrows
+import static org.junit.jupiter.api.Assertions.assertTrue
 
 class LineageConfigResolverTest {
     @TempDir
@@ -141,22 +144,143 @@ class LineageConfigResolverTest {
     }
 
     @Test
-    void "accepts legacy lineageBuildRoot extension property"() {
+    void "uses buildRoot and ignores removed lineageBuildRoot project property"() {
         def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
-        def ext = new LineagePipelineExtension()
-        ext.sourceRoot = tempDir.absolutePath
-        ext.lineageBuildRoot = new File(tempDir, 'legacy-build-root').absolutePath
-        ext.repos.repo {
-            uri.set('https://github.com/example/demo-lineage.git')
-            sourceSet('java') {
-                parserPlugin.set('org.flowdigger.antlr.java')
-                sourceDirectory.set('src/main/java')
-                includes.set(['**/*.java'])
+        def ext = baseExtension(tempDir)
+        project.extensions.extraProperties.set('lineageBuildRoot', new File(tempDir, 'old-root').absolutePath)
+
+        assertEquals(ext.buildRoot, LineageConfigResolver.resolveBuildRoot(project, ext))
+        project.extensions.extraProperties.set('buildRoot', new File(tempDir, 'override-root').absolutePath)
+        assertEquals(new File(tempDir, 'override-root').absolutePath, LineageConfigResolver.resolveBuildRoot(project, ext))
+    }
+
+    @Test
+    void "resolves profiles declared after repos and applies source-set overrides"() {
+        def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+        def ext = baseExtension(tempDir)
+        ext.repos {
+            repo {
+                uri.set('https://github.com/example/demo-lineage.git')
+                sourceSet('java') {
+                    parserPlugin.set('org.flowdigger.antlr.java')
+                    sourceDirectory.set('src/main/java')
+                    includes.set(['**/*.java'])
+                    stages {
+                        stage('deriveDirectFlows') {
+                            stylesheet('directFlow', 'source.xsl')
+                            dependsOn('sourcePreparation')
+                        }
+                    }
+                }
+                sourceSet('config') {
+                    profile.set('config')
+                    sourceDirectory.set('configuration')
+                    includes.set(['**/*.xml'])
+                }
+            }
+        }
+        ext.profiles {
+            profile('java') {
+                stages {
+                    stage('deriveDirectFlows') {
+                        stylesheet('directFlow', 'profile.xsl')
+                        stylesheet('mergeJava', 'merge.xsl')
+                        dependsOn('profilePreparation')
+                    }
+                }
             }
         }
 
         def cfg = LineageConfigResolver.resolve(project, ext)
-        assertEquals(ext.lineageBuildRoot, cfg.buildRoot)
+        def java = cfg.javaSourceSets[0]
+        assertEquals('java', java.profile)
+        assertEquals('source.xsl', java.stages.deriveDirectFlows.assets.directFlow)
+        assertEquals('merge.xsl', java.stages.deriveDirectFlows.assets.mergeJava)
+        assertEquals(['profilePreparation', 'sourcePreparation'], java.stages.deriveDirectFlows.dependencies)
+        assertEquals('config', cfg.configSourceSets[0].profile)
+        assertEquals(null, cfg.configSourceSets[0].parserPlugin)
+    }
+
+    @Test
+    void "resolves named T-SQL profiles and rejects unknown profiles"() {
+        def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+        def ext = baseExtension(tempDir)
+        ext.profiles {
+            profile('warehouse') {
+                strategy.set('tsql')
+            }
+        }
+        ext.repos {
+            repo {
+                uri.set('https://github.com/example/demo-lineage.git')
+                sourceSet('warehouse') {
+                    profile.set('warehouse')
+                    parserPlugin.set('org.flowdigger.antlr.tsql')
+                    sourceDirectory.set('sql')
+                    includes.set(['**/*.sql'])
+                }
+            }
+        }
+
+        def cfg = LineageConfigResolver.resolve(project, ext)
+        assertEquals('warehouse', cfg.sqlSourceSets[0].profile)
+        assertEquals('tsql', cfg.sqlSourceSets[0].strategy)
+        assertTrue(cfg.tsqlEnabled)
+        ext.repos.items[0].sourceSets[0].profile.set('missing')
+        def error = assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+        assertTrue(error.message.contains("Unknown lineage profile 'missing'"))
+    }
+
+    @Test
+    void "rejects ignored assets and unknown parameter targets"() {
+        def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+        def ext = baseExtension(tempDir)
+        ext.repos {
+            repo {
+                uri.set('https://github.com/example/demo-lineage.git')
+                sourceSet('java') {
+                    parserPlugin.set('org.flowdigger.antlr.java')
+                    sourceDirectory.set('src')
+                    includes.set(['**/*.java'])
+                    stages { stage('deriveDirectFlows') { stylesheet('directflow', 'typo.xsl') } }
+                }
+            }
+        }
+        def error = assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+        assertTrue(error.message.contains("Unknown asset(s) directflow"))
+        def configuredStage = ext.repos.items[0].sourceSets[0].stages.items.deriveDirectFlows
+        configuredStage.assets.clear()
+        configuredStage.parameter('missing::option', 'value')
+        error = assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+        assertTrue(error.message.contains("Unknown parameter target 'missing::option'"))
+        configuredStage.parameters.clear()
+        ext.stages { stage('validateLineage') { schema('wrong', 'rules.sch') } }
+        error = assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+        assertTrue(error.message.contains("Unknown asset(s) wrong"))
+    }
+
+    @Test
+    void "rejects assets that replacement tasks would ignore"() {
+        def stage = new LineageStage('deriveDirectFlows')
+        stage.stylesheet('directFlow', 'ignored.xsl')
+        stage.replaceWith('custom')
+        def error = assertThrows(GradleException) {
+            LineageStageContracts.validateSource('java', 'demo', [deriveDirectFlows: stage])
+        }
+        assertTrue(error.message.contains('cannot combine replacement with unused assets'))
+    }
+
+    @Test
+    void "rejects parser parameters that would bypass stage paths"() {
+        def stage = new LineageStage('parseLineageSources')
+        ['sourceDirectory', 'destinationDirectory', 'destinationDir'].each { name ->
+            stage.parameters.clear()
+            stage.parameter(name, 'other')
+            def error = assertThrows(GradleException) {
+                LineageStageContracts.validateSource('java', 'demo', [parseLineageSources: stage])
+            }
+            assertTrue(error.message.contains('use sourceDirectory or outputDirectory instead'))
+        }
     }
 
     private static LineagePipelineExtension baseExtension(File sourceRoot) {

@@ -9,6 +9,8 @@
     <xsl:mode on-no-match="shallow-skip"/>
 
     <xsl:param name="input-uri" as="xs:string?" select="''"/>
+    <xsl:param name="resolution-uri" as="xs:string?" select="''"/>
+    <xsl:param name="resolution-own-uri" as="xs:string?" select="''"/>
 
     <xsl:function name="f:as-uri" as="xs:string">
         <xsl:param name="path" as="xs:string"/>
@@ -46,6 +48,11 @@
     <xsl:template match="/">
         <xsl:variable name="docs" as="document-node()*" select="collection(f:collection-uri(., $input-uri))"/>
         <xsl:variable name="graphs" as="element(flow-graph)*" select="$docs/flow-graph"/>
+        <xsl:variable name="external-graphs" as="element(flow-graph)*"
+                      select="if (normalize-space($resolution-uri) ne '')
+                              then collection($resolution-uri)/flow-graph
+                                   [not(starts-with(base-uri(.), $resolution-own-uri))]
+                              else ()"/>
         <xsl:variable name="allEdges" as="element(edge)*" select="$graphs/edges/edge"/>
 
         <flow-graph-merged>
@@ -67,11 +74,18 @@
                           target="{$sample/@target}"
                           method="{$sample/@method}"
                           via="{$sample/@via}"
+                          resolution-status="{if (current-group()/@resolution-status = 'UNRESOLVED') then 'UNRESOLVED'
+                                              else if (current-group()/@resolution-status = 'APPROXIMATE') then 'APPROXIMATE'
+                                              else 'PROVEN'}"
                           occurrences="{count(current-group())}">
                         <sources>
-                            <xsl:for-each-group select="current-group()/ancestor::flow-graph" group-by="string(@source)">
+                            <xsl:for-each-group select="current-group()" group-by="string(ancestor::flow-graph/@source)">
                                 <xsl:sort select="current-grouping-key()"/>
-                                <source file="{current-grouping-key()}"/>
+                                <source file="{current-grouping-key()}">
+                                    <xsl:for-each select="sort(distinct-values(current-group()/@line[normalize-space(.) ne ''] ! string(.)))">
+                                        <line n="{.}"/>
+                                    </xsl:for-each>
+                                </source>
                             </xsl:for-each-group>
                         </sources>
                         <lines>
@@ -83,6 +97,26 @@
                     </edge>
                 </xsl:for-each-group>
             </edges>
+            <methods>
+                <xsl:for-each select="$graphs/methods/method">
+                    <xsl:sort select="@id"/>
+                    <xsl:sort select="@source"/>
+                    <xsl:copy>
+                        <xsl:copy-of select="@* except @owned"/>
+                        <xsl:attribute name="owned">true</xsl:attribute>
+                        <xsl:copy-of select="node()"/>
+                    </xsl:copy>
+                </xsl:for-each>
+                <xsl:for-each select="$external-graphs/methods/method">
+                    <xsl:sort select="@id"/>
+                    <xsl:sort select="@source"/>
+                    <xsl:copy>
+                        <xsl:copy-of select="@* except @owned"/>
+                        <xsl:attribute name="owned">false</xsl:attribute>
+                        <xsl:copy-of select="node()"/>
+                    </xsl:copy>
+                </xsl:for-each>
+            </methods>
             <meta sourceCount="{count($docs)}"
                   classCount="{count(distinct-values($graphs/@class))}"
                   nodeCount="{count(distinct-values($graphs/nodes/node/@id))}"

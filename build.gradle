@@ -40,27 +40,107 @@ subprojects {
 		implementation gradleApi()
 		implementation localGroovy()
 	}
+
+	// Default pipeline assets ship as classpath resources: assets/<phase>/<kind>/<path>.
+	def phase = projectDir.name
+	def assetsPrefix = "org/flowdigger/gradle/lineage/assets/${phase}"
+	def assetSources = [
+		xsl       : file('src/main/xsl'),
+		schematron: file('src/main/schematron'),
+		xml       : file('src/main/xml'),
+		python    : file('src/python')
+	]
+	def assetExcludes = ['**/__pycache__/**', '**/*.pyc', '**/.venv/**']
+	def assetIndexDir = layout.buildDirectory.dir('generated/lineage-asset-index')
+	def generateAssetIndex = tasks.register('generateLineageAssetIndex') {
+		def indexFile = assetIndexDir.map { it.file("org/flowdigger/gradle/lineage/assets/${phase}.index") }
+		def trees = assetSources.collectEntries { kind, dir ->
+			[(kind): fileTree(dir) { exclude assetExcludes }]
+		}
+		trees.values().each { inputs.files(it) }
+		outputs.file(indexFile)
+		doLast {
+			def entries = []
+			trees.each { kind, tree ->
+				tree.visit { details ->
+					if (!details.directory) {
+						entries << "${phase}/${kind}/${details.relativePath.pathString}"
+					}
+				}
+			}
+			def out = indexFile.get().asFile
+			out.parentFile.mkdirs()
+			out.text = entries.sort().join('\n') + '\n'
+		}
+	}
+	tasks.named('processResources') {
+		dependsOn(generateAssetIndex)
+		from(assetIndexDir)
+		assetSources.each { kind, dir ->
+			from(dir) {
+				into("${assetsPrefix}/${kind}")
+				exclude assetExcludes
+			}
+		}
+	}
+}
+
+def pipelineStepProjects = [
+	':pipeline:step1-parse',
+	':pipeline:step2-observe',
+	':pipeline:step3-direct-flow',
+	':pipeline:step4-validate-direct-flow',
+	':pipeline:step5-merge',
+	':pipeline:step6-stitch',
+	':pipeline:step7-validate-lineage',
+	':pipeline:step8-export',
+	':pipeline:step9-publish'
+]
+
+// Step modules are build-internal: classes + assets are merged into the plugin jar,
+// so published metadata must not reference them.
+configurations {
+	bundledPipeline {
+		canBeConsumed = false
+		canBeResolved = true
+		transitive = false
+	}
+	compileOnly.extendsFrom bundledPipeline
+	testImplementation.extendsFrom bundledPipeline
+}
+
+tasks.named('jar') {
+	dependsOn(configurations.bundledPipeline)
+	from({
+		configurations.bundledPipeline.collect { zipTree(it) }
+	}) {
+		exclude 'META-INF/MANIFEST.MF'
+	}
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.named('pluginUnderTestMetadata') {
+	pluginClasspath.from(configurations.bundledPipeline)
 }
 
 dependencies {
-	implementation project(':pipeline:step1-parse')
-	implementation project(':pipeline:step2-observe')
-	implementation project(':pipeline:step3-direct-flow')
-	implementation project(':pipeline:step4-validate-direct-flow')
-	implementation project(':pipeline:step5-merge')
-	implementation project(':pipeline:step6-stitch')
-	implementation project(':pipeline:step7-validate-lineage')
-	implementation project(':pipeline:step8-export')
-	implementation project(':pipeline:step9-publish')
+	pipelineStepProjects.each { bundledPipeline project(it) }
 
 	testImplementation gradleTestKit()
 	testImplementation localGroovy()
 	testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+	testImplementation 'net.sf.saxon:Saxon-HE:13.1'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
 }
 
 test {
 	useJUnitPlatform()
+	dependsOn 'jar',
+			'generatePomFileForPluginMavenPublication',
+			'generateMetadataFileForPluginMavenPublication',
+			'generatePomFileForLineageConventionsPluginMarkerMavenPublication'
+	systemProperty 'lineage.test.version', project.version.toString()
+	systemProperty 'lineage.test.jar', tasks.named('jar').flatMap { it.archiveFile }.get().asFile.absolutePath
 	finalizedBy tasks.named('jacocoTestReport')
 }
 

@@ -38,11 +38,8 @@ class LineagePipelineXmlSmokeTest {
     }
 
     private static GradleRunner runner(File projectDir) {
-        def testKitDir = new File(System.getProperty('java.io.tmpdir'), "lineage-gradle-testkit/${java.util.UUID.randomUUID()}")
-        testKitDir.mkdirs()
         GradleRunner.create()
                 .withProjectDir(projectDir)
-                .withTestKitDir(testKitDir)
                 .withPluginClasspath()
                 .forwardOutput()
     }

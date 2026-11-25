@@ -3,8 +3,10 @@
                 xmlns:xs="http://www.w3.org/2001/XMLSchema"
                 xmlns:map="http://www.w3.org/2005/xpath-functions/map"
                 xmlns:jf="urn:java-flow"
-                exclude-result-prefixes="xs map jf"
+                xmlns:jv="urn:java-value-flow"
+                exclude-result-prefixes="xs map jf jv"
                 expand-text="yes">
+    <xsl:include href="java-values-extract.xsl"/>
     <xsl:output method="xml" indent="yes" encoding="UTF-8"/>
     <xsl:strip-space elements="*"/>
     <xsl:mode on-no-match="shallow-skip"/>
@@ -48,6 +50,8 @@
             else if (contains($name, '.')) then $name
             else if (map:contains($imports, $name)) then $imports($name)
             else if ($name = ('byte','short','int','long','float','double','boolean','char','void','var')) then ''
+            else if ($name = ('String','Object','Integer','Long','Boolean','Double','Float','Short','Byte','Character','Number','CharSequence'))
+                 then concat('java.lang.', $name)
             else if ($packageName ne '') then $packageName || '.' || $name
             else $name"/>
     </xsl:function>
@@ -68,6 +72,10 @@
     </xsl:function>
 
     <xsl:template match="/ast">
+        <xsl:variable name="relative-source" select="if ($source-root-uri ne '' and starts-with(base-uri(.), $source-root-uri))
+                then replace(substring-after(base-uri(.), $source-root-uri), '\.xml$', '.java')
+                else string(@source)"/>
+        <xsl:variable name="artifact" select="string-join(($source-key[. ne ''], $relative-source), ':')"/>
         <xsl:variable name="packageName" as="xs:string"
                       select="jf:qualified-name((.//r[@name='packageDeclaration']/r[@name='qualifiedName'])[1])"/>
         <xsl:variable name="className" as="xs:string"
@@ -152,42 +160,29 @@
                       select="map:merge(($fieldVarTypes, $localVarTypes, $parameterVarTypes, $inferredVarTypesFromNew), map{'duplicates':'use-first'})"/>
 
         <xsl:variable name="callEdges" as="map(*)*">
-            <xsl:for-each select=".//r[@name='expression'][r[@name='methodCall'] and r[@name='expression'][1]/r[@name='primary']/r[@name='identifier']]">
+            <xsl:for-each select=".//r[@name='expression'][r[@name='methodCall']]">
                 <xsl:variable name="receiverVar" as="xs:string" select="jf:receiver-name(.)"/>
                 <xsl:variable name="methodName" as="xs:string" select="jf:method-name(.)"/>
                 <xsl:variable name="lineNo" as="xs:string" select="jf:line-no(.)"/>
+                <xsl:variable name="method" select="ancestor::r[@name = 'methodDeclaration'][1]"/>
+                <xsl:variable name="class" select="ancestor::r[@name = 'classDeclaration'][1]"/>
+                <xsl:variable name="owner" select="if ($class) then jv:owner($class, $packageName) else $sourceClass"/>
+                <xsl:variable name="receiver" as="map(*)?"
+                              select="if ($method and $class) then jv:receiver(., $method, $class, $owner, $packageName, $imports) else ()"/>
                 <xsl:variable name="targetClass" as="xs:string"
-                              select="
-                                  if (map:contains($varTypes, $receiverVar)) then $varTypes($receiverVar)
-                                  else
-                                      let $resolved := jf:resolve-type($receiverVar, $packageName, $imports)
-                                      return if ($resolved ne '') then $resolved else '__unresolved__.' || $receiverVar
-                              "/>
-                <xsl:if test="$sourceClass ne '' and $receiverVar ne '' and $methodName ne ''">
+                              select="if ($receiver?type ne '') then $receiver?type
+                                      else if (empty(r[@name = 'expression'])) then $owner
+                                      else if (empty($receiver) and map:contains($varTypes, $receiverVar)) then $varTypes($receiverVar)
+                                      else concat('__unresolved__.', if ($receiverVar ne '') then $receiverVar else 'receiver')"/>
+                <xsl:if test="$owner ne '' and $methodName ne ''">
                     <xsl:sequence select="map{
                         'kind': 'method-call',
-                        'source': $sourceClass,
+                        'source': $owner,
                         'target': $targetClass,
-                        'via': $receiverVar,
+                        'via': if ($receiverVar ne '') then $receiverVar else 'this',
                         'method': $methodName,
-                        'line': $lineNo
-                    }"/>
-                </xsl:if>
-            </xsl:for-each>
-        </xsl:variable>
-
-        <xsl:variable name="internalCallEdges" as="map(*)*">
-            <xsl:for-each select=".//r[@name='expression'][r[@name='methodCall'] and not(r[@name='expression'][1]/r[@name='primary']/r[@name='identifier'])]">
-                <xsl:variable name="methodName" as="xs:string" select="jf:method-name(.)"/>
-                <xsl:variable name="lineNo" as="xs:string" select="jf:line-no(.)"/>
-                <xsl:if test="$sourceClass ne '' and $methodName ne ''">
-                    <xsl:sequence select="map{
-                        'kind': 'method-call',
-                        'source': $sourceClass,
-                        'target': $sourceClass,
-                        'via': 'this',
-                        'method': $methodName,
-                        'line': $lineNo
+                        'line': $lineNo,
+                        'resolution': if (starts-with($targetClass, '__unresolved__.')) then 'UNRESOLVED' else 'APPROXIMATE'
                     }"/>
                 </xsl:if>
             </xsl:for-each>
@@ -200,30 +195,34 @@
                               select="string(((preceding-sibling::t[@type='NEW'][1], ancestor::r[@name='expression'][1]/t[@type='NEW'][1])[1]/@line)[1])"/>
                 <xsl:variable name="targetClass" as="xs:string"
                               select="if ($createdRaw ne '') then jf:resolve-type($createdRaw, $packageName, $imports) else ''"/>
-                <xsl:if test="$sourceClass ne '' and $targetClass ne ''">
+                <xsl:variable name="class" select="ancestor::r[@name = 'classDeclaration'][1]"/>
+                <xsl:variable name="owner" select="if ($class) then jv:owner($class, $packageName) else $sourceClass"/>
+                <xsl:if test="$owner ne '' and $targetClass ne ''">
                     <xsl:sequence select="map{
                         'kind': 'instantiates',
-                        'source': $sourceClass,
+                        'source': $owner,
                         'target': $targetClass,
                         'via': '',
                         'method': '',
-                        'line': $lineNo
+                        'line': $lineNo,
+                        'resolution': if (contains($createdRaw, '.') or map:contains($imports, $createdRaw)
+                                            or starts-with($targetClass, 'java.lang.')) then 'PROVEN' else 'APPROXIMATE'
                     }"/>
                 </xsl:if>
             </xsl:for-each>
         </xsl:variable>
 
-        <xsl:variable name="allEdges" as="map(*)*" select="($callEdges, $internalCallEdges, $newEdges)"/>
+        <xsl:variable name="allEdges" as="map(*)*" select="($callEdges, $newEdges)"/>
         <xsl:variable name="dedupEdges" as="map(*)*">
             <xsl:for-each-group select="$allEdges"
-                                group-by="?kind || '|' || ?source || '|' || ?target || '|' || ?method || '|' || ?line">
+                                group-by="?kind || '|' || ?source || '|' || ?target || '|' || ?method || '|' || ?via || '|' || ?line">
                 <xsl:sequence select="current-group()[1]"/>
             </xsl:for-each-group>
         </xsl:variable>
 
-        <xsl:variable name="nodes" as="xs:string*" select="distinct-values(($sourceClass, $dedupEdges?target))"/>
+        <xsl:variable name="nodes" as="xs:string*" select="distinct-values(($sourceClass, $dedupEdges?source, $dedupEdges?target))"/>
 
-        <flow-graph source="{@source}" package="{$packageName}" class="{$sourceClass}">
+        <flow-graph source="{$artifact}" package="{$packageName}" class="{$sourceClass}">
             <nodes>
                 <xsl:for-each select="$nodes[. ne '']">
                     <xsl:sort select="."/>
@@ -241,9 +240,15 @@
                           target="{?target}"
                           method="{?method}"
                           via="{?via}"
-                          line="{?line}"/>
+                          line="{?line}"
+                          resolution-status="{?resolution}"/>
                 </xsl:for-each>
             </edges>
+            <xsl:call-template name="jv:extract">
+                <xsl:with-param name="package" select="$packageName"/>
+                <xsl:with-param name="imports" select="$imports"/>
+                <xsl:with-param name="artifact" select="$artifact"/>
+            </xsl:call-template>
             <meta edgeCount="{count($dedupEdges)}" nodeCount="{count($nodes[. ne ''])}"/>
         </flow-graph>
     </xsl:template>

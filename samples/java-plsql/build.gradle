@@ -1,12 +1,12 @@
 
 plugins {
     id 'base'
-    id 'org.flowdigger.lineage' version '0.1.0'
-    id 'org.flowdigger.xml' version '0.1.15'
-    id 'org.flowdigger.antlr.plsql' version '0.1.8'
-    id 'org.flowdigger.antlr.java' version '0.1.4'
-    id 'org.flowdigger.ooxml' version '0.1.12' apply false
-    id 'org.flowdigger.python' version '0.1.4' apply false
+    id 'org.flowdigger.lineage'
+    id 'org.flowdigger.xml' version '1.0.1' apply false
+    id 'org.flowdigger.antlr.plsql' version '1.0.1' apply false
+    id 'org.flowdigger.antlr.java' version '1.0.1' apply false
+    id 'org.flowdigger.ooxml' version '1.0.1' apply false
+    id 'org.flowdigger.python' version '1.0.1' apply false
 }
 
 repositories {
@@ -25,11 +25,10 @@ lineagePipeline {
     sourceRoot = gSampleSourceRoot
     buildRoot = gSampleBuildRoot
     architectureModelFile = gSampleArchitectureModelFile
-    skipLineageValidations = true
-
     repos {
         repo {
             uri.set("https://github.com/flowdigger/gradle-lineage-plugin")
+            ref.set('main')
             sourceSet('sql-sample') {
                 parserPlugin.set("org.flowdigger.antlr.plsql")
                 sourceDirectory.set(file('samples/java-plsql/src/main/sql'))
