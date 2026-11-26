@@ -3,10 +3,26 @@ package org.flowdigger.gradle.lineage.pipeline.step6
 import groovy.xml.MarkupBuilder
 import org.gradle.api.GradleException
 
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 class Step6StitchTasksRegistrar {
+    static DocumentBuilderFactory secureDocumentBuilderFactory() {
+        def factory = DocumentBuilderFactory.newInstance()
+        factory.setNamespaceAware(false)
+        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+        factory.setFeature('http://apache.org/xml/features/disallow-doctype-decl', true)
+        factory.setFeature('http://xml.org/sax/features/external-general-entities', false)
+        factory.setFeature('http://xml.org/sax/features/external-parameter-entities', false)
+        factory.setXIncludeAware(false)
+        factory.setExpandEntityReferences(false)
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, '')
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, '')
+        factory
+    }
+
     static void register(def ctx) {
         def sqlEnabled = ctx.cfg.sqlEnabled as boolean
         def javaEnabled = ctx.cfg.javaEnabled as boolean
@@ -187,8 +203,7 @@ class Step6StitchTasksRegistrar {
                         throw new GradleException("Missing stitched app artifact for coverage validation: ${appFile}")
                     }
 
-                    def factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
-                    factory.setNamespaceAware(false)
+                    def factory = Step6StitchTasksRegistrar.secureDocumentBuilderFactory()
                     def appDoc = factory.newDocumentBuilder().parse(appFile)
                     def xpath = javax.xml.xpath.XPathFactory.newInstance().newXPath()
                     def dsaJavaLineageCount = xpath.evaluate("count(/applicationcomponent/database[@name='dsa']/java-lineage)", appDoc) as Double

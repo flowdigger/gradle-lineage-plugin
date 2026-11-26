@@ -2,10 +2,21 @@ package org.flowdigger.gradle.lineage.pipeline.step7
 
 import org.gradle.api.GradleException
 
+import javax.xml.XMLConstants
+import javax.xml.stream.XMLInputFactory
 import java.io.BufferedInputStream
 import java.io.FileInputStream
 
 class Step7ValidateLineageTasksRegistrar {
+    static XMLInputFactory secureXmlInputFactory() {
+        def factory = XMLInputFactory.newFactory()
+        factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, false)
+        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false)
+        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false)
+        factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, '')
+        factory
+    }
+
     static void register(def ctx) {
         def skipValidations = ctx.cfg.skipValidations as boolean
         def stitchedLineageFile = ctx.fileProvider(ctx.uniformOutputs.stitchLineage)
@@ -32,8 +43,7 @@ class Step7ValidateLineageTasksRegistrar {
                     throw new GradleException("Missing stitched lineage input for stitch-link validation: ${input}")
                 }
 
-                def xmlInputFactory = javax.xml.stream.XMLInputFactory.newFactory()
-                xmlInputFactory.setProperty(javax.xml.stream.XMLInputFactory.IS_NAMESPACE_AWARE, false)
+                def xmlInputFactory = Step7ValidateLineageTasksRegistrar.secureXmlInputFactory()
 
                 def directFlowIds = new HashSet<String>(131072)
                 def declarationIds = new HashSet<String>()
