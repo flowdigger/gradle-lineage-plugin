@@ -1,6 +1,7 @@
 package org.flowdigger.gradle.lineage
 
 import groovy.xml.XmlSlurper
+import groovy.json.JsonOutput
 import net.sf.saxon.TransformerFactoryImpl
 import org.junit.jupiter.api.Test
 
@@ -14,6 +15,72 @@ import static org.junit.jupiter.api.Assertions.assertThrows
 import static org.junit.jupiter.api.Assertions.assertTrue
 
 class SqlDomainIsolationTest {
+    @Test
+    void "defaults to identity mapping when aliases are not supplied"() {
+        def result = transform('pipeline/2.observe/src/main/xsl/sql/normalize-domain.xsl',
+                '<lineage><procedure name="ALPHA.load"/></lineage>', ['schema-names': 'alpha'])
+        def doc = new XmlSlurper().parseText(result)
+        assertEquals('alpha', doc.procedure.@schema.text())
+        assertEquals('load', doc.procedure.@name.text())
+    }
+
+    @Test
+    void "normalizes physical aliases across definitions references and calls"() {
+        def aliases = [vortex_dsa1_owner: 'dsa', vortex_dsa2_owner: 'dsa', vortex_buss_owner: 'buss']
+        def normalized = normalize('''
+<lineage schema="VORTEX_DSA1_OWNER" source="load.sql">
+  <package name="VORTEX_DSA1_OWNER.loader">
+    <procedure name="first">
+      <insert line="3"><to name="VORTEX_DSA1_OWNER.result"/><from name="VORTEX_DSA2_OWNER.input"/><from name="VORTEX_BUSS_OWNER.secret"/></insert>
+      <call schema="VORTEX_DSA2_OWNER" procedure="local"/>
+      <call schema="VORTEX_DSA1_OWNER.loader" procedure="second"/>
+      <call schema="VORTEX_BUSS_OWNER" procedure="foreign"/>
+    </procedure>
+    <procedure name="second"/>
+  </package>
+  <view name="VORTEX_DSA2_OWNER.view1"><from name="VORTEX_DSA1_OWNER.input"/></view>
+</lineage>
+''', 'file:/sources/dsa/procedures/load.xir', 'dsa|buss', aliases)
+        def doc = new XmlSlurper().parseText(normalized)
+        assertEquals('dsa', doc.@schema.text())
+        assertEquals('loader.first', doc.package.procedure[0].@name.text())
+        assertEquals('dsa', doc.package.procedure[0].@schema.text())
+        assertEquals('result', doc.package.procedure[0].insert.to.@name.text())
+        assertEquals('input', doc.package.procedure[0].insert.from.@name.text())
+        assertEquals(['local', 'loader.second'], doc.package.procedure[0].call.collect { it.@procedure.text() })
+        assertTrue(doc.package.procedure[0].call.every { it.@schema.text() == 'dsa' })
+        assertEquals('view1', doc.view.@name.text())
+        assertEquals(['cross-domain-reference', 'cross-domain-call'],
+                doc.'**'.findAll { it.name() == 'diagnostic' }.collect { it.@kind.text() })
+        def flows = new XmlSlurper().parseText(transform('pipeline/3.direct-flow/src/main/xsl/direct-flow-sql.xsl', normalized)).'direct-flow'
+        assertEquals(['dsa.input', 'dsa.input'], flows.collect { it.@source.text() })
+        assertEquals(['dsa.result', 'dsa.view1'], flows.collect { it.@target.text() })
+    }
+
+    @Test
+    void "uses canonical folder alias and rejects unconfigured physical schema"() {
+        def aliases = [vortex_dsa1_owner: 'dsa']
+        def result = normalize('<lineage><procedure name="load"/></lineage>',
+                'file:/sources/VORTEX_DSA1_OWNER/procedures/load.xir', 'dsa|buss', aliases)
+        assertEquals('dsa', new XmlSlurper().parseText(result).procedure.@schema.text())
+        def error = assertThrows(TransformerException) {
+            normalize('<lineage><procedure name="other_owner.load"/></lineage>',
+                    'file:/sources/dsa/procedures/load.xir', 'dsa|buss', aliases)
+        }
+        assertTrue(error.message.contains('unconfigured schema other_owner'))
+    }
+
+    @Test
+    void "recognizes foreign aliases without an allowlist"() {
+        def result = normalize('''
+<lineage><procedure name="OWNER_A.load"><call schema="OWNER_B" procedure="other"/></procedure></lineage>
+''', 'file:/sources/load.xir', '', [owner_a: 'alpha', owner_b: 'beta'])
+        def doc = new XmlSlurper().parseText(result)
+        assertEquals('alpha', doc.procedure.@schema.text())
+        assertEquals(0, doc.procedure.call.size())
+        assertEquals('cross-domain-call', doc.procedure.diagnostic.@kind.text())
+    }
+
     @Test
     void "omits foreign references and qualifies SQL flows with their schema"() {
         def observed = '''
@@ -119,6 +186,41 @@ class SqlDomainIsolationTest {
     }
 
     @Test
+    void "extracts overload signatures from package parameters"() {
+        def observed = transform('pipeline/2.observe/src/main/xsl/sql/extract.xsl', '''
+<ast source="package.sql"><r name="create_package_body">
+  <r name="package_name"><t type="REGULAR_ID">loader</t></r>
+  <r name="function_body"><r name="identifier"><t type="REGULAR_ID">convert</t></r>
+    <r name="parameter"><r name="parameter_name"><t type="REGULAR_ID">p</t></r><t type="IN">IN</t>
+      <r name="type_spec"><t type="NUMBER">NUMBER</t></r></r>
+    <r name="type_spec"><t type="NUMBER">NUMBER</t></r>
+  </r>
+  <r name="function_body"><r name="identifier"><t type="REGULAR_ID">convert</t></r>
+    <r name="parameter"><r name="parameter_name"><t type="REGULAR_ID">p</t></r>
+      <r name="type_spec"><t type="VARCHAR2">VARCHAR2</t></r></r>
+  </r>
+</r></ast>''')
+        def doc = new XmlSlurper().parseText(observed)
+        assertEquals(['(number)', '(varchar2)'], doc.package.procedure.collect { it.@signature.text() })
+    }
+
+    @Test
+    void "uses final create or replace view in a script"() {
+        def observed = transform('pipeline/2.observe/src/main/xsl/sql/extract.xsl', '''
+<ast><r name="unit_statement"><r name="create_view">
+  <t type="REPLACE">REPLACE</t><r name="view_name"><t type="REGULAR_ID">v</t></r>
+  <r name="tableview_name"><t type="REGULAR_ID">dual</t></r>
+</r></r><r name="unit_statement"><r name="create_view">
+  <t type="REPLACE">REPLACE</t><r name="view_name"><t type="REGULAR_ID">V</t></r>
+  <r name="tableview_name"><t type="REGULAR_ID">input_table</t></r>
+</r></r></ast>''')
+        def doc = new XmlSlurper().parseText(observed)
+        assertEquals(1, doc.view.size())
+        assertEquals('input_table', doc.view.from.@name.text())
+        assertEquals('', doc.view.@replace.text())
+    }
+
+    @Test
     void "does not stitch equal bare names across SQL domains"() {
         def merged = '''
 <direct-flows-merged>
@@ -139,9 +241,10 @@ class SqlDomainIsolationTest {
         assertEquals('alpha.input', stitched.'stitched-flows'.'stitched-flow'[0].@'source-fqn-candidates'.text())
     }
 
-    private static String normalize(String xml, String systemId, String schemas) {
+    private static String normalize(String xml, String systemId, String schemas, Map<String, String> aliases = [:]) {
         transform('pipeline/2.observe/src/main/xsl/sql/normalize-domain.xsl', xml,
-                ['schema-names': schemas, 'source-root-uri': 'file:/sources/', 'source-key': 'repo-a'], systemId)
+                ['schema-names': schemas, 'schema-aliases': JsonOutput.toJson(aliases),
+                 'source-root-uri': 'file:/sources/', 'source-key': 'repo-a'], systemId)
     }
 
     private static String transform(String stylesheet, String xml, Map<String, String> params = [:], String systemId = null) {

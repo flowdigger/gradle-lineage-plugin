@@ -1,5 +1,8 @@
 package org.flowdigger.gradle.lineage.pipeline.step2.sql
 
+import groovy.json.JsonOutput
+import org.gradle.api.tasks.Sync
+
 class Step2ObserveSqlTasksRegistrar {
     static List<String> register(def ctx) {
         def sqlObserveTasks = []
@@ -41,6 +44,7 @@ class Step2ObserveSqlTasksRegistrar {
                 t.outputExtension.set('.xir')
                 t.outputFormat.set('beautified')
                 t.param('schema-names', (sourceSet.configuredSqlSchemas as List).join('|'))
+                t.param('schema-aliases', JsonOutput.toJson(sourceSet.schemaAliases))
                 t.param('source-key', key)
                 t.params.put('source-root-uri', ctx.fileProvider(outputDirectory).map { File dir ->
                     def uri = dir.toURI().toString()
@@ -54,6 +58,67 @@ class Step2ObserveSqlTasksRegistrar {
             sourceSet.stageTasks.extractLineageObservations = normalizedTask
             sqlObserveTasks << normalizedTask
         }
-        sqlObserveTasks
+        if (ctx.sqlSourceSets.isEmpty()) return sqlObserveTasks
+
+        def originals = ctx.sqlSourceSets.collect { sourceSet ->
+            [sourceSet: sourceSet, key: sourceSet.key.toString(),
+             directory: sourceSet.stageOutputs.extractLineageObservations,
+             task: sourceSet.stageTasks.extractLineageObservations]
+        }
+        def staged = ctx.project.file("${ctx.observeRoot}/sql-selection-input")
+        def selection = ctx.project.file("${ctx.observeRoot}/sql-selection.xml")
+        def stage = ctx.project.tasks.register('stageSqlObservationsForSelection', Sync) { t ->
+            t.group = 'lineage'
+            t.description = 'Stage SQL observations for deterministic definition selection.'
+            t.into(staged)
+            originals.each { entry ->
+                t.dependsOn(entry.task)
+                t.from(ctx.fileProvider(entry.directory)) {
+                    into(entry.key)
+                    include '**/*.xir'
+                }
+            }
+        }
+        def select = ctx.project.tasks.register('selectSqlDefinitions', ctx.xsltTaskClass) { t ->
+            t.group = 'lineage'
+            t.description = 'Select SQL definitions using alphabetical source paths.'
+            t.dependsOn(stage)
+            ctx.setFileProperty(t, 'stylesheet', ctx.asset('2.observe/xsl/sql/select-definitions.xsl'))
+            ctx.setFileProperty(t, 'inputFile', ctx.asset('2.observe/xml/table-index.xml'))
+            ctx.setFileProperty(t, 'outputFile', selection)
+            t.param('input-uri', ctx.toCollectionUri(staged.absolutePath, '*.xir'))
+            def uri = staged.toURI().toString()
+            t.param('root-uri', uri.endsWith('/') ? uri : uri + '/')
+            ctx.trackCollectionInput(t, staged, '**/*.xir')
+            t.doFirst { staged.mkdirs() }
+        }
+        def filteredTasks = []
+        originals.each { entry ->
+            def key = entry.key
+            def inputs = ctx.project.files(ctx.fileProvider(entry.directory)).asFileTree.matching { include '**/*.xir' }
+            def outputDirectory = "${ctx.observeRoot}/selected-sql/${key}"
+            def filtered = ctx.project.tasks.register("filterSqlDefinitions${ctx.toTaskSuffix(key)}", ctx.xsltTaskClass) { t ->
+                t.group = 'lineage'
+                t.description = "Discard superseded SQL definitions for ${key}."
+                t.dependsOn(select)
+                ctx.setFileProperty(t, 'stylesheet', ctx.asset('2.observe/xsl/sql/filter-definitions.xsl'))
+                t.source(inputs)
+                ctx.setFileProperty(t, 'outputDir', outputDirectory)
+                t.outputExtension.set('.xir')
+                t.outputFormat.set('beautified')
+                t.param('selection-uri', selection.toURI().toString())
+                t.param('source-key', key)
+                t.params.put('source-root-uri', ctx.fileProvider(entry.directory).map { File dir ->
+                    def uri = dir.toURI().toString()
+                    uri.endsWith('/') ? uri : uri + '/'
+                })
+                t.inputs.file(selection)
+            }
+            filtered = ctx.manageBatchOutputs(filtered, inputs, outputDirectory, '.xir', select)
+            entry.sourceSet.stageOutputs.extractLineageObservations = outputDirectory
+            entry.sourceSet.stageTasks.extractLineageObservations = filtered
+            filteredTasks << filtered
+        }
+        filteredTasks
     }
 }

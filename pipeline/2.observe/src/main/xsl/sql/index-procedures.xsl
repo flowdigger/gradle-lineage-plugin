@@ -65,7 +65,18 @@
             <xsl:for-each-group select="$docs//procedure[
                     lower-case(normalize-space((@schema, ancestor::lineage/@schema)[1])) = lower-case(normalize-space($schema))
                     or normalize-space($schema) = '']" group-by="lower-case(@name)">
-                <xsl:sequence select="current-group()[1]"/>
+                <xsl:for-each select="current-group()[1]">
+                    <xsl:variable name="combined" as="element(lineage)">
+                        <lineage>
+                            <xsl:copy-of select="ancestor::lineage[1]/@*"/>
+                            <xsl:copy>
+                                <xsl:copy-of select="@*"/>
+                                <xsl:copy-of select="current-group()/node()"/>
+                            </xsl:copy>
+                        </lineage>
+                    </xsl:variable>
+                    <xsl:sequence select="$combined/procedure"/>
+                </xsl:for-each>
             </xsl:for-each-group>
         </xsl:variable>
 

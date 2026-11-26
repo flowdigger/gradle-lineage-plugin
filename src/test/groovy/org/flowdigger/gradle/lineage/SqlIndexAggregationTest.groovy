@@ -61,6 +61,96 @@ class SqlIndexAggregationTest {
         write(inputs, 'b/two.xml', '<lineage schema="alpha" source-set="b"><procedure name="p"><insert><to name="b"/></insert></procedure></lineage>')
         def error = assertThrows(TransformerException) { runIndex(inputs) }
         assertTrue(error.message.contains('Conflicting SQL definitions for alpha|procedure|p'))
+        assertTrue(error.message.contains('a/one.xml'))
+        assertTrue(error.message.contains('b/two.xml'))
+    }
+
+    @Test
+    void "indexes only alphabetically selected definitions"() {
+        def inputs = prepareInputs()
+        write(inputs, 'a/one.xml', '''
+<lineage schema="alpha" source-set="a">
+  <procedure name="p"><call schema="alpha" procedure="old_leaf"/><insert><to name="old"/><from name="old_input"/></insert></procedure>
+  <procedure name="old_leaf"/>
+</lineage>''')
+        write(inputs, 'b/two.xml', '''
+<lineage schema="alpha" source-set="b">
+  <procedure name="p"><call schema="alpha" procedure="new_leaf"/><insert><to name="new"/><from name="new_input"/></insert></procedure>
+  <procedure name="new_leaf"/>
+</lineage>''')
+        def selection = new File(tempDir, 'selection.xml')
+        def selector = new TransformerFactoryImpl().newTransformer(new StreamSource(
+                new File('pipeline/2.observe/src/main/xsl/sql/select-definitions.xsl')))
+        selector.setParameter('input-uri', "${inputs.toURI()}?select=*.xml;recurse=yes;on-error=ignore")
+        selector.setParameter('root-uri', inputs.toURI().toString())
+        selector.transform(new StreamSource(new StringReader('<seed/>')), new StreamResult(selection))
+        def selected = new File(tempDir, 'selected')
+        ['a/one.xml', 'b/two.xml'].each { path ->
+            def key = path.substring(0, 1)
+            def filter = new TransformerFactoryImpl().newTransformer(new StreamSource(
+                    new File('pipeline/2.observe/src/main/xsl/sql/filter-definitions.xsl')))
+            filter.setParameter('source-key', key)
+            filter.setParameter('source-root-uri', new File(inputs, key).toURI().toString())
+            filter.setParameter('selection-uri', selection.toURI().toString())
+            def out = new File(selected, path)
+            out.parentFile.mkdirs()
+            filter.transform(new StreamSource(new File(inputs, path)), new StreamResult(out))
+        }
+        def output = runIndex(selected)
+        def tree = new XmlSlurper().parse(new File(output, 'call-tree.alpha.xml'))
+        def p = tree.'**'.find { it.name() == 'call' && it.@name.text() == 'p' }
+        assertEquals(['new_leaf'], p.call.collect { it.@name.text() })
+        def tables = new XmlSlurper().parse(new File(output, 'table-index.alpha.xml'))
+        assertFalse(tables.table.any { it.@name.text() == 'old' })
+        assertTrue(tables.table.find { it.@name.text() == 'new' }.procedure.any { it.@name.text() == 'p' })
+        def procedures = new XmlSlurper().parse(new File(output, 'procedure.alpha.xml'))
+        def indexed = procedures.'**'.find { it.name() == 'procedure' && it.parent().name() == 'procedures' && it.@name.text() == 'p' }
+        assertEquals(['new'], indexed.'**'.findAll { it.name() == 'to' }.collect { it.@name.text() })
+        assertEquals(['new_leaf'], indexed.calls.call.collect { it.@procedure.text() })
+        assertEquals('b', indexed.@'source-set'.text())
+    }
+
+    @Test
+    void "merges overload lineage while retaining signature conflict checks"() {
+        def inputs = prepareInputs()
+        write(inputs, 'a/overloads.xml', '''
+<lineage schema="alpha" source-set="a">
+  <procedure name="caller"><call schema="alpha" procedure="pkg.p"/></procedure>
+  <package name="pkg">
+    <procedure name="pkg.p" signature="(number)"><call schema="alpha" procedure="leaf1"/>
+      <insert><to name="dest1"/><from name="src1"/></insert></procedure>
+    <procedure name="pkg.p" signature="(varchar2)"><call schema="alpha" procedure="leaf2"/>
+      <insert><to name="dest2"/><from name="src2"/></insert></procedure>
+  </package>
+  <procedure name="leaf1"/><procedure name="leaf2"/>
+</lineage>''')
+        def output = runIndex(inputs)
+        def tree = new XmlSlurper().parse(new File(output, 'call-tree.alpha.xml'))
+        def overloaded = tree.'**'.find { it.name() == 'call' && it.@name.text() == 'pkg.p' }
+        assertEquals('APPROXIMATE', overloaded.@'resolution-status'.text())
+        assertEquals(['leaf1', 'leaf2'], overloaded.call.collect { it.@name.text() }.sort())
+        def tables = new XmlSlurper().parse(new File(output, 'table-index.alpha.xml'))
+        assertTrue(tables.table.find { it.@name.text() == 'dest1' }.procedure.any { it.@name.text() == 'pkg.p' })
+        assertTrue(tables.table.find { it.@name.text() == 'dest2' }.procedure.any { it.@name.text() == 'pkg.p' })
+        def procedures = new XmlSlurper().parse(new File(output, 'procedure.alpha.xml'))
+        def pkg = procedures.'**'.find {
+            it.name() == 'procedure' && it.parent().name() == 'procedures' && it.@name.text() == 'pkg.p'
+        }
+        assertEquals(['dest1', 'dest2'], pkg.'**'.findAll { it.name() == 'to' }.collect { it.@name.text() }.sort())
+        assertEquals(['leaf1', 'leaf2'], pkg.calls.call.collect { it.@procedure.text() }.sort())
+
+        write(inputs, 'b/conflict.xml', '<lineage schema="alpha" source-set="b"><procedure name="pkg.p" signature="(number)"><insert><to name="different"/></insert></procedure></lineage>')
+        def error = assertThrows(TransformerException) { runIndex(inputs) }
+        assertTrue(error.message.contains('signature (number)'))
+    }
+
+    @Test
+    void "rejects mixed known and unknown overload signatures"() {
+        def inputs = prepareInputs()
+        write(inputs, 'a/one.xml', '<lineage schema="alpha" source-set="a"><procedure name="p" signature="(number)"/></lineage>')
+        write(inputs, 'b/two.xml', '<lineage schema="alpha" source-set="b"><procedure name="p"/></lineage>')
+        def error = assertThrows(TransformerException) { runIndex(inputs) }
+        assertTrue(error.message.contains('missing overload signature'))
     }
 
     @Test

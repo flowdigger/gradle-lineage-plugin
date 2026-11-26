@@ -302,7 +302,10 @@
                     <xsl:copy>
                         <xsl:copy-of select="@*"/>
                         <xsl:attribute name="__schema" select="$effective-schema"/>
-                        <xsl:copy-of select="node()"/>
+                        <xsl:if test="count(distinct-values(current-group()/@signature)) gt 1">
+                            <xsl:attribute name="__overloaded">true</xsl:attribute>
+                        </xsl:if>
+                        <xsl:copy-of select="current-group()/node()"/>
                     </xsl:copy>
                 </xsl:for-each>
             </xsl:for-each-group>
@@ -379,7 +382,8 @@
                             <xsl:with-param name="schema" select="$schema"/>
                             <xsl:with-param name="visited" select="($visited, $proc-name)"/>
                             <xsl:with-param name="resolution"
-                                    select="if (exists($procedure/call[@procedure = $name]
+                                    select="if (@__overloaded = 'true') then 'APPROXIMATE'
+                                            else if (exists($procedure/call[@procedure = $name]
                                             [not(@resolution-status = ('APPROXIMATE', 'UNRESOLVED'))]))
                                             then '' else 'APPROXIMATE'"/>
                         </xsl:call-template>

@@ -131,6 +131,32 @@ allowlist. With neither set, schema-qualified definitions or schema folders iden
 domains. An unqualified definition uses its schema folder or the single unambiguous
 configured schema; otherwise processing fails. Indexes are generated from observations,
 including on the first run after repository sync.
+Package routine overloads are distinguished by parameter types. Name-based indexes
+combine their lineage, and calls to overloaded routines are marked approximate.
+When one script creates or replaces the same view repeatedly, the last replacement
+defines its observed lineage. For duplicate SQL definitions, observations are sorted
+by source-set key and relative path in case-sensitive alphabetical (codepoint) order;
+the last definition wins, with document order breaking ties within a file. Conflicting
+definitions produce warnings identifying selected and discarded observations. Selection
+applies before direct flows and indexes; it does not imply database deployment order.
+Distinct package overload signatures are retained. If signed and unsigned definitions
+share a name, only definitions of the last definition's signature kind from its file
+are retained.
+
+Use `schemaAliases` to map physical SQL schema names to logical domains. Names and
+aliases are case-insensitive; names without an alias map to themselves. For example:
+
+```groovy
+lineagePipeline {
+  schemaNames = ['dsa', 'buss']
+  schemaAliases = [vortex_dsa1_owner: 'dsa', vortex_dsa2_owner: 'dsa',
+                   vortex_buss_owner: 'buss']
+}
+```
+
+Aliases apply to schema folders, SQL definitions, table references, and calls before
+domain isolation. Multiple physical schemas may share a domain only when their objects
+represent the same logical objects. Alias targets must be canonical names, not aliases.
 
 `syncLineageRepos` clones/updates configured repositories under `sourceRoot` before parse tasks. For existing checkouts, it fetches remotes, checks out configured `ref`, then runs fast-forward `git pull` from remote.
 
@@ -151,6 +177,8 @@ Stages through `mergeDirectFlows` use a profile per source set. Built-in profile
 `profile` is omitted, the final segment of `parserPlugin` selects it. Configuration
 sources set `profile` to `config` and need no parser plugin. Unknown profiles,
 strategies, stage names, and asset keys fail during configuration.
+For Java, PL/SQL, and T-SQL, `parserPlugin` accepts either full plugin ID
+(`org.flowdigger.antlr.plsql`) or short form (`plsql`).
 
 Profiles may precede or follow `repos`, or be configured by an applied Gradle script.
 Strategy defaults are overridden by profile settings, then by source-set settings:
@@ -253,6 +281,11 @@ are passed to the transform; parameters on other tasks set matching task propert
 Configure parser paths with the source set's `sourceDirectory` and the stage's
 `outputDirectory`, not task parameters. Parser `targetExtension` accepts `.xir` or
 an extension ending in `.xml`; both formats feed the built-in observation stages.
+Java, PL/SQL, and T-SQL parsers default to `force = false`, reusing existing
+ASTs when their source files have not changed. Set
+`parameter('force', true)` on `parseLineageSources` to reparse all selected
+files whenever the parser task executes; Gradle may still consider the task
+up-to-date on later builds.
 SQL parsers log individual parse failures and continue by default; failed inputs
 produce no AST or downstream flow. Set `parameter('failOnError', true)` to fail
 the build instead.

@@ -63,6 +63,14 @@
                               else $raw"/>
     </xsl:function>
 
+    <xsl:function name="f:signature" as="xs:string">
+        <xsl:param name="body" as="element(r)"/>
+        <xsl:sequence select="concat('(',
+                string-join($body/r[@name='parameter'] !
+                    lower-case(string-join(r[@name='type_spec']//t ! f:token-value(.), '')), ','),
+                ')')"/>
+    </xsl:function>
+
     <!--~
         Template: match="/ast"
         Description: Entry point. Processes the root AST node and emits a <lineage> element
@@ -100,6 +108,7 @@
                             [not(ancestor::r[@name=('procedure_body', 'function_body')])]">
                         <xsl:variable name="body" select="."/>
                         <procedure name="{lower-case(string-join(r[@name='identifier'][1]//t[not(@type = 'PERIOD')] ! f:token-value(.), '.'))}">
+                            <xsl:attribute name="signature" select="f:signature(.)"/>
                             <xsl:apply-templates select=".//r[@name='statement']
                                     [ancestor::r[@name=('procedure_body', 'function_body')][1] is $body]"
                                     mode="emit-lineage"/>
@@ -107,6 +116,7 @@
                     </xsl:for-each>
                 </package>
             </xsl:for-each>
+            <xsl:variable name="views" as="element(view)*">
             <xsl:for-each select=".//r[@name='unit_statement']
                     [r[@name='create_view'] or r[@name='unit_create_statement']/r[@name='create_view']]">
                 <xsl:variable name="create-view"
@@ -115,6 +125,7 @@
                 <xsl:variable name="view-name-node" select="$create-view/r[@name='view_name'][1]" as="element(r)?"/>
                 <view name="{string-join(($create-view/r[@name='schema_name'][1] ! f:table-name(.),
                                            f:table-name($view-name-node))[. ne ''], '.')}"
+                      replace="{exists($create-view/t[@type='REPLACE'])}"
                       line="{f:node-line(($view-name-node, $create-view)[1])}"
                       column="{f:node-column(($view-name-node, $create-view)[1])}">
                     <xsl:for-each-group select="f:source-table-nodes($create-view, $view-name-node)" group-by="f:table-name(.)">
@@ -124,6 +135,15 @@
                     </xsl:for-each-group>
                 </view>
             </xsl:for-each>
+            </xsl:variable>
+            <xsl:for-each-group select="$views" group-by="lower-case(@name)">
+                <xsl:for-each select="if (current-group()[last()]/@replace = 'true')
+                                      then current-group()[last()] else current-group()">
+                    <view>
+                        <xsl:copy-of select="@* except @replace, node()"/>
+                    </view>
+                </xsl:for-each>
+            </xsl:for-each-group>
         </lineage>
     </xsl:template>
 

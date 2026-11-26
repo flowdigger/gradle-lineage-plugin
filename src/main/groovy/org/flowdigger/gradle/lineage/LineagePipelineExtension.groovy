@@ -6,6 +6,7 @@ class LineagePipelineExtension {
     Boolean skipLineageValidations
     Boolean verifyVreJavaLineageCoverage = false
     List<String> schemaNames = []
+    Map<String, String> schemaAliases = [:]
     String architectureModelFile
     String architectureProcessedFile
     String appSticherStylesheet

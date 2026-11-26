@@ -14,6 +14,44 @@ class LineageConfigResolverTest {
     File tempDir
 
     @Test
+    void "normalizes aliases and schema allowlists case insensitively"() {
+        def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+        def ext = baseExtension(tempDir)
+        ext.schemaNames = ['VORTEX_DSA1_OWNER', 'buss']
+        ext.schemaAliases = ['VORTEX_DSA1_OWNER': 'DSA', 'vortex_dsa2_owner': 'dsa']
+        ext.repos.repo {
+            uri.set('https://github.com/example/demo-lineage.git')
+            sourceSet('sql') {
+                parserPlugin.set('plsql')
+                sourceDirectory.set('sql')
+                includes.set(['**/*.sql'])
+            }
+        }
+        def cfg = LineageConfigResolver.resolve(project, ext)
+        assertEquals(['dsa', 'buss'], cfg.schemaNames)
+        assertEquals(['dsa', 'buss'], cfg.sqlSourceSets[0].configuredSqlSchemas)
+        assertEquals([vortex_dsa1_owner: 'dsa', vortex_dsa2_owner: 'dsa'], cfg.sqlSourceSets[0].schemaAliases)
+
+        ext.schemaAliases = [:]
+        assertEquals(['vortex_dsa1_owner', 'buss'], LineageConfigResolver.resolve(project, ext).schemaNames)
+    }
+
+    @Test
+    void "rejects conflicting and chained schema aliases"() {
+        def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+        def ext = baseExtension(tempDir)
+        ext.schemaAliases = ['OWNER': 'alpha', 'owner': 'beta']
+        assertTrue(assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+                .message.contains('Conflicting schemaAliases'))
+        ext.schemaAliases = [owner: 'middle', middle: 'domain']
+        assertTrue(assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+                .message.contains('must be a canonical domain'))
+        ext.schemaAliases = [owner: '']
+        assertTrue(assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+                .message.contains('non-empty schema identifiers'))
+    }
+
+    @Test
     void "uses sourceSet schemas over derived and fallback values"() {
         def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
         def repoDir = new File(tempDir, 'demo-lineage')
@@ -35,6 +73,24 @@ class LineageConfigResolverTest {
         def cfg = LineageConfigResolver.resolve(project, ext)
         assertEquals(['sdp', 'dsa'], cfg.schemaNames)
         assertEquals(['sdp', 'dsa'], cfg.sqlSourceSets[0].sqlSchemaNames)
+    }
+
+    @Test
+    void "accepts parser strategy shorthand and normalizes it to plugin id"() {
+        def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+        def ext = baseExtension(tempDir)
+        ext.repos.repo {
+            uri.set('https://github.com/example/demo-lineage.git')
+            sourceSet('sql') {
+                parserPlugin.set('plsql')
+                sourceDirectory.set('sql')
+                includes.set(['**/*.sql'])
+            }
+        }
+
+        def cfg = LineageConfigResolver.resolve(project, ext)
+        assertEquals('org.flowdigger.antlr.plsql', cfg.sqlSourceSets[0].parserPlugin)
+        assertEquals('plsql', cfg.sqlSourceSets[0].profile)
     }
 
     @Test

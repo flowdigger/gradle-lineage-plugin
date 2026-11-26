@@ -16,7 +16,8 @@ class LineageConfigResolver {
         def skipValidations = parseBool(project.findProperty('skipLineageValidations') ?: project.providers.environmentVariable('SKIP_LINEAGE_VALIDATIONS').orNull ?: ext.skipLineageValidations)
         def verifyVreOverride = project.findProperty('verifyVreJavaLineageCoverage')
         def verifyVreJavaLineageCoverage = parseBool(verifyVreOverride != null ? verifyVreOverride : ext.verifyVreJavaLineageCoverage)
-        def legacySchemaNames = normalizeSchemaNames(ext.schemaNames as List<?>, false)
+        def schemaAliases = normalizeSchemaAliases(ext.schemaAliases)
+        def legacySchemaNames = canonicalSchemaNames(ext.schemaNames as List<?>, schemaAliases, false)
         def architectureModelFile = (ext.architectureModelFile ?: "${sourceRoot}/architecture/vortex-archimate-risk.xml").toString()
         def architectureProcessedFile = (ext.architectureProcessedFile ?: "${buildRoot}/6.stitch/architecture/${new File(architectureModelFile).name}").toString()
         def architectureInputFormat = (ext.architecture.inputFormat.get() ?: 'model').trim()
@@ -60,7 +61,7 @@ class LineageConfigResolver {
                     throw new GradleException("sourceSet name must be non-empty.")
                 }
 
-                def parserPlugin = sourceSet.parserPlugin.get()?.toString()?.trim()
+                def parserPlugin = normalizeParserPlugin(sourceSet.parserPlugin.get())
                 def profileName = sourceSet.profile.get()?.toString()?.trim()
                 if (!profileName && parserPlugin) {
                     profileName = parserPlugin.tokenize('.').last()
@@ -98,9 +99,9 @@ class LineageConfigResolver {
                     [(stageName): LineageStage.combine(stageName, profile.stages.items[stageName], sourceSet.stages.items[stageName])]
                 }
                 LineageStageContracts.validateSource(strategy, sourceSetName, stages)
-                def configuredSchemas = normalizeSchemaNames(sourceSet.schemas.get() as List<?>, true)
+                def configuredSchemas = canonicalSchemaNames(sourceSet.schemas.get() as List<?>, schemaAliases, true)
                 def derivedSchemas = isSqlParserKind(parserKind)
-                        ? deriveSchemaNames(new File(repoDir, sourceDirectoryRelative))
+                        ? canonicalSchemaNames(deriveSchemaNames(new File(repoDir, sourceDirectoryRelative)), schemaAliases, false)
                         : []
                 def effectiveSqlSchemas = configuredSchemas
                         ? configuredSchemas
@@ -119,6 +120,7 @@ class LineageConfigResolver {
                         sourceDirectoryAbsolute: new File(repoDir, sourceDirectoryRelative).absolutePath,
                         sqlSchemaNames: sqlSchemaNames,
                         configuredSqlSchemas: configuredSchemas ?: legacySchemaNames,
+                        schemaAliases: schemaAliases,
                         repoName: repoName,
                         repoUri: uri,
                         repoRef: ref,
@@ -196,6 +198,14 @@ class LineageConfigResolver {
 
     private static boolean isSqlParserKind(String parserKind) {
         parserKind in ['plsql', 'tsql']
+    }
+
+    private static String normalizeParserPlugin(Object value) {
+        def parserPlugin = value?.toString()?.trim()
+        if (parserPlugin in ['java', 'plsql', 'tsql']) {
+            return "org.flowdigger.antlr.${parserPlugin}"
+        }
+        parserPlugin
     }
 
     private static String normalizeSourceDirectory(Project project, Object rawSourceDirectory) {
@@ -288,12 +298,37 @@ class LineageConfigResolver {
             if (raw == null) {
                 return
             }
-            def normalized = raw.toString().trim().toLowerCase()
+            def normalized = raw.toString().trim().toLowerCase(Locale.ROOT)
             if (normalized.isEmpty() && !keepEmpty) {
                 return
             }
             out << normalized
         }
         return out.unique()
+    }
+
+    private static List<String> canonicalSchemaNames(List<?> values, Map<String, String> aliases, boolean keepEmpty) {
+        normalizeSchemaNames(values, keepEmpty).collect { aliases.getOrDefault(it, it) }.unique()
+    }
+
+    private static Map<String, String> normalizeSchemaAliases(Map<?, ?> values) {
+        def aliases = [:] as Map<String, String>
+        (values ?: [:]).each { rawName, rawDomain ->
+            def name = rawName == null ? '' : rawName.toString().trim().toLowerCase(Locale.ROOT)
+            def domain = rawDomain == null ? '' : rawDomain.toString().trim().toLowerCase(Locale.ROOT)
+            if (!name || !domain || name.contains('.') || domain.contains('.') || name.contains('|') || domain.contains('|')) {
+                throw new GradleException("schemaAliases must map non-empty schema identifiers without dots or pipes.")
+            }
+            if (aliases.containsKey(name) && aliases[name] != domain) {
+                throw new GradleException("Conflicting schemaAliases for '${name}'.")
+            }
+            aliases[name] = domain
+        }
+        aliases.each { name, domain ->
+            if (aliases.containsKey(domain) && aliases[domain] != domain) {
+                throw new GradleException("schemaAliases target '${domain}' must be a canonical domain, not another alias.")
+            }
+        }
+        aliases
     }
 }

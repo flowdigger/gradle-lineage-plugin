@@ -62,13 +62,23 @@
         <xsl:for-each-group select="$definitions"
                             group-by="string-join((f:schema(.),
                                     local-name(), lower-case(@name)), '|')">
-            <xsl:variable name="first" select="f:definition(current-group()[1])"/>
-            <xsl:if test="some $definition in tail(current-group()) satisfies
-                    not(deep-equal($first, f:definition($definition)))">
+            <xsl:variable name="key" select="current-grouping-key()"/>
+            <xsl:if test="exists(current-group()[@signature]) and exists(current-group()[not(@signature)])">
                 <xsl:sequence select="error(QName('urn:lineage:sql-indexes', 'conflicting-definition'),
-                        concat('Conflicting SQL definitions for ', current-grouping-key(),
-                               ' from ', string-join(distinct-values(current-group()/ancestor::lineage/@source-set), ', ')))"/>
+                        concat('Conflicting SQL definitions for ', $key, ': missing overload signature; observations: ',
+                               string-join(distinct-values(current-group() ! string(base-uri(.))), ', ')))"/>
             </xsl:if>
+            <xsl:for-each-group select="current-group()" group-by="string(@signature)">
+                <xsl:variable name="first" select="f:definition(current-group()[1])"/>
+                <xsl:if test="some $definition in tail(current-group()) satisfies
+                        not(deep-equal($first, f:definition($definition)))">
+                    <xsl:sequence select="error(QName('urn:lineage:sql-indexes', 'conflicting-definition'),
+                            concat('Conflicting SQL definitions for ', $key,
+                                   if (current-grouping-key() ne '') then concat(' signature ', current-grouping-key()) else '',
+                                   ' from ', string-join(distinct-values(current-group()/ancestor::lineage/@source-set), ', '),
+                                   '; observations: ', string-join(distinct-values(current-group() ! string(base-uri(.))), ', ')))"/>
+                </xsl:if>
+            </xsl:for-each-group>
         </xsl:for-each-group>
         <sql-indices>
             <xsl:for-each-group select="$definitions" group-by="f:schema(.)">

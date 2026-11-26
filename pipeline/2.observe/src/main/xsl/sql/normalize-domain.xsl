@@ -3,14 +3,17 @@
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
                 xmlns:xs="http://www.w3.org/2001/XMLSchema"
                 xmlns:f="urn:lineage:sql-domain"
-                exclude-result-prefixes="xs f">
+                xmlns:map="http://www.w3.org/2005/xpath-functions/map"
+                exclude-result-prefixes="xs f map">
     <xsl:output method="xml" indent="yes"/>
     <xsl:strip-space elements="*"/>
     <xsl:mode on-no-match="shallow-copy"/>
 
     <xsl:param name="schema-names" as="xs:string" select="''"/>
+    <xsl:param name="schema-aliases" as="xs:string" select="'{}'"/>
     <xsl:param name="source-root-uri" as="xs:string" select="''"/>
     <xsl:param name="source-key" as="xs:string" select="''"/>
+    <xsl:variable name="aliases" as="map(*)" select="parse-json($schema-aliases)"/>
 
     <xsl:function name="f:normalized" as="xs:string">
         <xsl:param name="value" as="xs:string?"/>
@@ -22,12 +25,18 @@
         <xsl:sequence select="if (contains($name, '.')) then f:normalized(substring-before($name, '.')) else ''"/>
     </xsl:function>
 
+    <xsl:function name="f:canonical" as="xs:string">
+        <xsl:param name="value" as="xs:string?"/>
+        <xsl:variable name="normalized" select="f:normalized($value)"/>
+        <xsl:sequence select="if (map:contains($aliases, $normalized)) then $aliases($normalized) else $normalized"/>
+    </xsl:function>
+
     <xsl:function name="f:declared-domain" as="xs:string">
         <xsl:param name="definition" as="element()"/>
         <xsl:variable name="package" select="$definition/ancestor::package[1]"/>
         <xsl:variable name="explicit" select="f:normalized(($definition/@schema, $package/@schema)[1])"/>
         <xsl:variable name="name" select="if ($package) then $package/@name else $definition/@name"/>
-        <xsl:sequence select="if ($explicit ne '') then $explicit else f:prefix($name)"/>
+        <xsl:sequence select="f:canonical(if ($explicit ne '') then $explicit else f:prefix($name))"/>
     </xsl:function>
 
     <xsl:function name="f:domain" as="xs:string">
@@ -41,7 +50,7 @@
         <xsl:param name="package" as="element(package)?"/>
         <xsl:param name="domain" as="xs:string"/>
         <xsl:variable name="name" select="f:normalized($package/@name)"/>
-        <xsl:sequence select="if (starts-with($name, concat($domain, '.')))
+        <xsl:sequence select="if (f:prefix($name) ne '' and f:canonical(f:prefix($name)) = $domain)
                 then substring-after($name, '.') else $name"/>
     </xsl:function>
 
@@ -49,12 +58,12 @@
         <xsl:variable name="uri" select="string(base-uri(.))"/>
         <xsl:variable name="relative" select="if ($source-root-uri ne '' and starts-with($uri, $source-root-uri))
                 then substring-after($uri, $source-root-uri) else ''"/>
-        <xsl:variable name="path-parts" select="tokenize($relative, '/')[position() lt last()] ! f:normalized(.)"/>
-        <xsl:variable name="configured" select="tokenize($schema-names, '\|') ! f:normalized(.)[. ne '']"/>
+        <xsl:variable name="path-parts" select="tokenize($relative, '/')[position() lt last()] ! f:canonical(.)"/>
+        <xsl:variable name="configured" select="tokenize($schema-names, '\|') ! f:canonical(.)[. ne '']"/>
         <xsl:variable name="folder-domains" select="distinct-values($path-parts[. = $configured])"/>
         <xsl:variable name="definitions" select=".//procedure | view" as="element()*"/>
         <xsl:variable name="named-domains" select="distinct-values($definitions ! f:declared-domain(.)[. ne ''])"/>
-        <xsl:variable name="root-domain" select="f:normalized(@schema)"/>
+        <xsl:variable name="root-domain" select="f:canonical(@schema)"/>
         <xsl:variable name="fallback" as="xs:string"
                 select="if ($root-domain ne '') then $root-domain
                         else if (count($folder-domains) = 1) then $folder-domains
@@ -85,7 +94,9 @@
             <xsl:attribute name="source-set" select="$source-key"/>
             <xsl:apply-templates select="node()">
                 <xsl:with-param name="fallback" select="$fallback" tunnel="yes"/>
-                <xsl:with-param name="known-domains" select="distinct-values(($configured, $named-domains, $fallback[. ne '']))" tunnel="yes"/>
+                <xsl:with-param name="known-domains"
+                        select="distinct-values(($configured, $named-domains, $fallback[. ne ''], map:keys($aliases) ! $aliases(.)))"
+                        tunnel="yes"/>
             </xsl:apply-templates>
         </lineage>
     </xsl:template>
@@ -98,7 +109,8 @@
         <xsl:variable name="name" select="if ($package ne '')
                 then (if (starts-with($raw-name, concat($package, '.'))) then $raw-name
                       else concat($package, '.', $raw-name))
-                else if (starts-with($raw-name, concat($domain, '.'))) then substring-after($raw-name, '.')
+                else if (f:prefix($raw-name) ne '' and f:canonical(f:prefix($raw-name)) = $domain)
+                then substring-after($raw-name, '.')
                 else $raw-name"/>
         <xsl:if test="$name = ''">
             <xsl:sequence select="error(QName('urn:lineage:sql-domain', 'unnamed-definition'),
@@ -116,7 +128,7 @@
 
     <xsl:template match="from | to">
         <xsl:param name="domain" as="xs:string" tunnel="yes"/>
-        <xsl:variable name="prefix" select="f:prefix(@name)"/>
+        <xsl:variable name="prefix" select="f:canonical(f:prefix(@name))"/>
         <xsl:choose>
             <xsl:when test="$prefix ne '' and ($prefix ne $domain or contains(substring-after(@name, '.'), '.'))">
                 <xsl:message select="concat('Omitting cross-domain SQL reference ', @name, ' from schema ', $domain)"/>
@@ -137,13 +149,14 @@
         <xsl:param name="domain" as="xs:string" tunnel="yes"/>
         <xsl:param name="known-domains" as="xs:string*" tunnel="yes"/>
         <xsl:variable name="qualifier" select="f:normalized(@schema)"/>
+        <xsl:variable name="qualifier-domain" select="f:canonical($qualifier)"/>
         <xsl:variable name="procedure" select="f:normalized(@procedure)"/>
-        <xsl:variable name="prefix" select="f:prefix($qualifier)"/>
+        <xsl:variable name="prefix" select="f:canonical(f:prefix($qualifier))"/>
         <xsl:variable name="package" select="f:package-name(ancestor::package[1], $domain)"/>
-        <xsl:variable name="foreign" select="($qualifier = $known-domains and $qualifier ne $domain)
+        <xsl:variable name="foreign" select="($qualifier-domain = $known-domains and $qualifier-domain ne $domain)
                 or ($prefix ne '' and $prefix ne $domain)"/>
         <xsl:variable name="ambiguous" select="$qualifier ne '' and $prefix = ''
-                and $qualifier ne $domain and $qualifier ne $package"/>
+                and $qualifier-domain ne $domain and $qualifier ne $package"/>
         <xsl:choose>
             <xsl:when test="$foreign">
                 <xsl:message select="concat('Omitting cross-domain SQL call ', @schema, '.', @procedure,
@@ -154,7 +167,7 @@
             <xsl:otherwise>
                 <xsl:variable name="local-name" select="if ($prefix = $domain)
                         then concat(substring-after($qualifier, '.'), '.', $procedure)
-                        else if ($qualifier ne '' and $qualifier ne $domain)
+                        else if ($qualifier ne '' and $qualifier-domain ne $domain)
                         then concat($qualifier, '.', $procedure)
                         else if ($qualifier = '' and $package ne '' and
                                  ancestor::package[1]/procedure[f:normalized(@name) = $procedure])
