@@ -19,7 +19,7 @@ class Step1ParseTasksRegistrar {
             t.continueOnError.set(true)
             t.failOnError.set(false)
             t.failOnTransformationError.set(false)
-            t.force.set(true)
+            t.force.set(false)
             t.suppressStackTrace.set(true)
         }
         ctx.cfg.sourceSets.each { sourceSet ->
@@ -51,7 +51,7 @@ class Step1ParseTasksRegistrar {
                     t.includes.set(sourceSet.includes as List<String>)
                     t.outputFormat.set('beautified')
                     t.continueOnError.set(true)
-                    t.force.set(true)
+                    t.force.set(false)
                     ctx.configureSourceTask(t, sourceSet, 'parseLineageSources', 'syncLineageRepos')
                 }
             } else if (task == null && kind == 'config') {

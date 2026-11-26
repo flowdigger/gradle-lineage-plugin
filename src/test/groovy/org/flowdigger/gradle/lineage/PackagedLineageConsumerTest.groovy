@@ -230,6 +230,60 @@ lineagePipeline {
     }
 
     @Test
+    void "parser force defaults to false and profile override reparses selected files"() {
+        def version = System.getProperty('lineage.test.version')
+        def pluginRoot = new File(System.getProperty('user.dir'))
+        def localRepo = new File(tempDir, 'maven')
+        def projectDir = new File(tempDir, 'consumer')
+        def origin = new File(tempDir, 'origin')
+        projectDir.mkdirs()
+        origin.mkdirs()
+        installPlugin(localRepo, pluginRoot, new File(System.getProperty('lineage.test.jar')), version)
+        writeOrigin(origin)
+        writeConsumer(projectDir, localRepo, origin, version)
+
+        run(projectDir, 'parseLineageSources')
+        def outputs = [
+                new File(projectDir, 'build/lineage/1.parse/sql/db/ast/alpha/loader.xir'),
+                new File(projectDir, 'build/lineage/1.parse/java/app/ast/example/App.xml')
+        ]
+        outputs.each { assertTrue(it.isFile(), "Missing parsed output ${it}") }
+        outputs.each {
+            it.text = 'retained AST'
+            assertTrue(it.setLastModified(System.currentTimeMillis() + 60000))
+        }
+
+        def incremental = run(projectDir, 'parseLineageSources')
+        outputs.each { assertEquals('retained AST', it.text) }
+        assertTrue(incremental.output.contains('[SKIP] alpha/loader.sql'), incremental.output)
+        assertTrue(incremental.output.contains('[SKIP] example/App.java'), incremental.output)
+
+        def profiles = new File(projectDir, 'profiles.gradle')
+        profiles << '''
+lineagePipeline.profiles {
+  ['plsql', 'java'].each { name ->
+    profile(name) {
+      stages { stage('parseLineageSources') { parameter('force', true) } }
+    }
+  }
+}
+'''
+        run(projectDir, 'parseLineageSources')
+        outputs.each {
+            assertTrue(it.isFile(), "Missing forced output ${it}")
+            assertTrue(it.text != 'retained AST', "Parser did not regenerate ${it}")
+        }
+
+        profiles.text = profiles.text.replace("parameter('force', true)", "parameter('force', false)")
+        outputs.each {
+            it.text = 'retained again'
+            assertTrue(it.setLastModified(System.currentTimeMillis() + 60000))
+        }
+        run(projectDir, 'parseLineageSources')
+        outputs.each { assertEquals('retained again', it.text) }
+    }
+
+    @Test
     void "managed outputs follow parser overrides and empty source sets"() {
         def version = System.getProperty('lineage.test.version')
         def pluginRoot = new File(System.getProperty('user.dir'))
