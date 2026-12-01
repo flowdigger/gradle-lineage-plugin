@@ -108,6 +108,22 @@ class LineageConfigResolver {
                         ? configuredSchemas
                         : (derivedSchemas ? derivedSchemas : legacySchemaNames)
                 def sqlSchemaNames = normalizeSchemaNames(effectiveSqlSchemas, false)
+                def catalogFiles = (profile.catalogs.get() ?: []).collect { catalog ->
+                    def file = project.file(catalog)
+                    if (!file.isFile()) {
+                        throw new GradleException("Profile '${profileName}' flow catalog does not exist: ${file}")
+                    }
+                    file.absolutePath
+                }
+                def component = sourceSet.component.get()?.toString()?.trim() ?: ''
+                def packageComponents = (sourceSet.packageComponents.get() ?: [:]).collectEntries { pkg, comp ->
+                    def packageName = pkg?.toString()?.trim()
+                    def componentName = comp?.toString()?.trim()
+                    if (!(packageName ==~ /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/) || !componentName) {
+                        throw new GradleException("sourceSet '${sourceSetName}' packageComponents entry '${pkg}' -> '${comp}' must map a Java package to a non-empty component.")
+                    }
+                    [(packageName): componentName]
+                }
 
                 [
                         name: sourceSetName,
@@ -120,6 +136,9 @@ class LineageConfigResolver {
                         sourceDirectoryRelative: sourceDirectoryRelative,
                         sourceDirectoryAbsolute: new File(repoDir, sourceDirectoryRelative).absolutePath,
                         sqlSchemaNames: sqlSchemaNames,
+                        catalogFiles: catalogFiles,
+                        component: component,
+                        packageComponents: packageComponents,
                         configuredSqlSchemas: configuredSchemas ?: legacySchemaNames,
                         schemaAliases: schemaAliases,
                         repoName: repoName,

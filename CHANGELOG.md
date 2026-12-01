@@ -16,6 +16,9 @@ reconstructed from repository history and release metadata.
 - Add optional `lineagePipeline.systemId` and typed stitching references
   (`kind`, `source-ref`, `target-ref`) on SQL and Java direct flows; stitch on
   equal refs across languages, with view promotion in merge and Schematron checks.
+- Add Java flow catalogs: built-in catalog, profile `catalogs`, validated merge task
+  `mergeJavaFlowCatalog<SourceSet>`, and source-set `component`/`packageComponents`
+  emitted as `component` on Java direct flows.
 - Accept short parser plugin names (`java`, `plsql`, `tsql`) as shorthand for
   their full plugin IDs.
 

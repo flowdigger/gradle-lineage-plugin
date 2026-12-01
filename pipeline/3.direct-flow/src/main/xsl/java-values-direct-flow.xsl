@@ -6,6 +6,29 @@
                 exclude-result-prefixes="xs jv fd">
     <xsl:include href="fd-ref.xsl"/>
 
+    <xsl:param name="flow-catalog-uri" as="xs:string" select="''"/>
+    <xsl:param name="component" as="xs:string" select="''"/>
+    <!-- package=component pairs separated by ';' -->
+    <xsl:param name="package-components" as="xs:string" select="''"/>
+    <xsl:param name="default-schema" as="xs:string" select="''"/>
+
+    <xsl:variable name="jv:catalog" as="element(rule)*"
+                  select="if ($flow-catalog-uri ne '') then doc($flow-catalog-uri)/flow-catalog/rule else ()"/>
+
+    <xsl:function name="jv:component" as="xs:string">
+        <xsl:param name="owner" as="xs:string"/>
+        <xsl:variable name="matches" as="xs:string*">
+            <xsl:for-each select="tokenize($package-components, ';')[contains(., '=')]">
+                <xsl:variable name="package" select="normalize-space(substring-before(., '='))"/>
+                <xsl:if test="$owner eq $package or starts-with($owner, concat($package, '.'))">
+                    <xsl:sequence select="concat(string-length($package), '|', normalize-space(substring-after(., '=')))"/>
+                </xsl:if>
+            </xsl:for-each>
+        </xsl:variable>
+        <xsl:variable name="best" select="reverse(sort($matches, (), function($m) { xs:integer(substring-before($m, '|')) }))[1]"/>
+        <xsl:sequence select="if (exists($best)) then substring-after($best, '|') else $component"/>
+    </xsl:function>
+
     <xsl:function name="jv:evidence" as="xs:string">
         <xsl:param name="method" as="element(method)"/>
         <xsl:param name="position" as="xs:string"/>
@@ -26,6 +49,9 @@
                      source="{$source}" target="{$target}" language="java" operation="{$operation}"
                      derivation-rule="java.value.{$operation}" resolution-status="{$status}"
                      artifact="{$method/@source}">
+            <xsl:if test="jv:component(string($method/@owner)) ne ''">
+                <xsl:attribute name="component" select="jv:component(string($method/@owner))"/>
+            </xsl:if>
             <xsl:if test="$fd:system-id ne ''">
                 <xsl:attribute name="kind" select="fd:java-kind($operation)"/>
                 <xsl:variable name="source-ref" select="fd:java-value-ref($source)"/>

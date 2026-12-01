@@ -33,6 +33,7 @@ class LineageProfiles {
 class LineageProfile {
     final String name
     final MutableProperty<String> strategy = new MutableProperty<>()
+    final MutableListProperty<Object> catalogs = new MutableListProperty<>()
     final LineageStages stages = new LineageStages(LineageStages.SOURCE_STAGES)
 
     LineageProfile(String name) {

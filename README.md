@@ -172,6 +172,39 @@ With `systemId`, SQL and Java direct flows carry `kind` (`dataflow` or `call`) p
 `urn:fd:param:orders:java:com.x.Svc.save(com.x.Customer)#0`. Never derive it from repo or
 source-set names. Without `systemId`, output is unchanged.
 
+Java profiles accept flow catalogs (ADR-0016) and Java source sets accept ArchiMate
+component names:
+
+```groovy
+lineagePipeline {
+  profiles {
+    profile('java') {
+      strategy.set('java')
+      catalogs.from(file('lineage/flow-catalog.xml'))
+    }
+  }
+  repos {
+    repo {
+      sourceSet('app') {
+        parserPlugin.set('org.flowdigger.antlr.java')
+        component.set('app-api')                              // default component of flows
+        packageComponents.set(['com.acme.batch': 'app-batch']) // longest package prefix wins
+        includes.set(['**/*.java'])
+      }
+    }
+  }
+}
+```
+
+`mergeJavaFlowCatalog<SourceSet>` merges consumer catalogs over the built-in
+`3.direct-flow/xml/java/flow-catalog.xml` into `3.direct-flow/java/<key>/flow-catalog.xml`.
+A consumer rule with the same `id` replaces the built-in rule. Duplicate ids within one catalog,
+unknown roles, malformed `method` patterns, and two rules matching the same calls with equal
+`priority` fail the build. Rules have role `entry`, `source`, `sink`, `passthrough`,
+`sql-carrier`, `proc-call`, or `ignore`; `method` is `Owner.name(args)` where `name` may list
+alternatives (`trim|strip`) and `args` is `*`, empty, or a list ending in `*`. Matching uses owner,
+name, and arity. Java direct flows carry `component` when one applies.
+
 `syncLineageRepos` clones/updates configured repositories under `sourceRoot` before parse tasks. For existing checkouts, it fetches remotes, checks out configured `ref`, then runs fast-forward `git pull` from remote.
 
 When `ref.set(...)` is omitted, lineage repo `ref` is resolved with precedence:

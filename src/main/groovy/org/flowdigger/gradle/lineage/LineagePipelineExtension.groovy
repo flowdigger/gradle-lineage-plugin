@@ -96,6 +96,8 @@ class SourceSetConfig {
     final MutableProperty<Object> sourceDirectory = new MutableProperty<>()
     final MutableListProperty<String> includes = new MutableListProperty<>()
     final MutableListProperty<String> schemas = new MutableListProperty<>()
+    final MutableProperty<String> component = new MutableProperty<>()
+    final MutableProperty<Map<String, String>> packageComponents = new MutableProperty<>([:])
     final LineageStages stages = new LineageStages(LineageStages.SOURCE_STAGES)
 
     SourceSetConfig(String name) {
@@ -134,6 +136,10 @@ class MutableListProperty<T> {
 
     void set(T... values) {
         this.value = values ? values.toList() : []
+    }
+
+    void from(Object... values) {
+        this.value = this.value + (values ? values.toList().flatten().collect { it as T } : [])
     }
 
     List<T> get() {
