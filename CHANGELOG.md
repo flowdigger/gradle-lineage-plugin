@@ -13,6 +13,9 @@ reconstructed from repository history and release metadata.
   and flows, ArchiMate Exchange conversion, and per-application GraphML, RDF,
   and JSON exports.
 - Bundle default pipeline assets in the plugin and expose them by logical path.
+- Add optional `lineagePipeline.systemId` and typed stitching references
+  (`kind`, `source-ref`, `target-ref`) on SQL and Java direct flows; stitch on
+  equal refs across languages, with view promotion in merge and Schematron checks.
 - Accept short parser plugin names (`java`, `plsql`, `tsql`) as shorthand for
   their full plugin IDs.
 

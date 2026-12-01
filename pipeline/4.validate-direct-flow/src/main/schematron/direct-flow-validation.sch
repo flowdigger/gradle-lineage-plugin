@@ -12,6 +12,14 @@
         </sch:rule>
     </sch:pattern>
 
+    <sch:pattern id="direct-flow-typed-refs">
+        <sch:rule context="direct-flow[@source-ref or @target-ref or @kind]">
+            <sch:assert test="not(@kind) or @kind = ('dataflow','call','controlflow')">direct-flow kind must be dataflow, call or controlflow</sch:assert>
+            <sch:assert test="every $r in (@source-ref, @target-ref) satisfies matches($r, '^urn:fd:(table|view|column|routine|routine-param|class|field|method|param|return|local|entry|channel):[a-z0-9]([a-z0-9-]*[a-z0-9])?:[^:]+:[^:]+$')">direct-flow refs must match urn:fd:&lt;kind&gt;:&lt;system-id&gt;:&lt;namespace&gt;:&lt;path&gt;</sch:assert>
+            <sch:assert test="not(@source-ref or @target-ref) or @kind">direct-flow with typed refs requires kind</sch:assert>
+        </sch:rule>
+    </sch:pattern>
+
     <sch:pattern id="java-direct-flow-evidence-unique">
         <sch:rule context="direct-flow[starts-with(@derivation-rule, 'java.')]">
             <sch:assert test="count(evidence/@ref) = count(distinct-values(evidence/@ref))">java direct-flow evidence refs must be unique per direct-flow</sch:assert>

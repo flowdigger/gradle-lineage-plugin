@@ -5,6 +5,7 @@ import org.gradle.api.tasks.Sync
 
 class Step3DirectFlowTasksRegistrar {
     static void register(def ctx) {
+        def systemId = (ctx.cfg.systemId ?: '').toString()
         def tasks = []
         ctx.sqlSourceSets.each { sourceSet ->
             def key = sourceSet.key.toString()
@@ -24,6 +25,7 @@ class Step3DirectFlowTasksRegistrar {
                     ctx.setFileProperty(t, 'outputDir', outputDirectory)
                     t.outputExtension.set('.xml')
                     t.outputFormat.set('beautified')
+                    if (systemId) t.param('system-id', systemId)
                     ctx.configureSourceTask(t, sourceSet, 'deriveDirectFlows', observeTask)
                 }
                 task = ctx.manageBatchOutputs(task, inputs, outputDirectory, '.xml',
@@ -92,6 +94,7 @@ class Step3DirectFlowTasksRegistrar {
                             '3.direct-flow/xsl/direct-flow-java-merged.xsl'))
                     ctx.setFileProperty(t, 'inputFile', mergedFile)
                     ctx.setFileProperty(t, 'outputFile', resultFile)
+                    if (systemId) t.param('system-id', systemId)
                     ctx.configureSourceTask(t, sourceSet, 'deriveDirectFlows', mergeTask)
                 }
             }

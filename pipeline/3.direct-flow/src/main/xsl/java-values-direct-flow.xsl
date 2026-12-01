@@ -2,7 +2,9 @@
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
                 xmlns:xs="http://www.w3.org/2001/XMLSchema"
                 xmlns:jv="urn:java-value-flow"
-                exclude-result-prefixes="xs jv">
+                xmlns:fd="urn:flowdigger:ref"
+                exclude-result-prefixes="xs jv fd">
+    <xsl:include href="fd-ref.xsl"/>
 
     <xsl:function name="jv:evidence" as="xs:string">
         <xsl:param name="method" as="element(method)"/>
@@ -24,6 +26,13 @@
                      source="{$source}" target="{$target}" language="java" operation="{$operation}"
                      derivation-rule="java.value.{$operation}" resolution-status="{$status}"
                      artifact="{$method/@source}">
+            <xsl:if test="$fd:system-id ne ''">
+                <xsl:attribute name="kind" select="fd:java-kind($operation)"/>
+                <xsl:variable name="source-ref" select="fd:java-value-ref($source)"/>
+                <xsl:variable name="target-ref" select="fd:java-value-ref($target)"/>
+                <xsl:if test="exists($source-ref)"><xsl:attribute name="source-ref" select="$source-ref"/></xsl:if>
+                <xsl:if test="exists($target-ref)"><xsl:attribute name="target-ref" select="$target-ref"/></xsl:if>
+            </xsl:if>
             <xsl:for-each select="sort(distinct-values((jv:evidence($method, $position), $extra-evidence)))">
                 <evidence ref="{.}"/>
             </xsl:for-each>

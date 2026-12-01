@@ -158,6 +158,20 @@ Aliases apply to schema folders, SQL definitions, table references, and calls be
 domain isolation. Multiple physical schemas may share a domain only when their objects
 represent the same logical objects. Alias targets must be canonical names, not aliases.
 
+Set `systemId` to emit typed stitching references (ADR-0014) on direct flows:
+
+```groovy
+lineagePipeline {
+  systemId = 'orders'   // lowercase slug: [a-z0-9] with inner hyphens
+}
+```
+
+With `systemId`, SQL and Java direct flows carry `kind` (`dataflow` or `call`) plus
+`source-ref`/`target-ref` of form `urn:fd:<kind>:<systemId>:<namespace>:<path>`, e.g.
+`urn:fd:table:orders:dsa:customer` or
+`urn:fd:param:orders:java:com.x.Svc.save(com.x.Customer)#0`. Never derive it from repo or
+source-set names. Without `systemId`, output is unchanged.
+
 `syncLineageRepos` clones/updates configured repositories under `sourceRoot` before parse tasks. For existing checkouts, it fetches remotes, checks out configured `ref`, then runs fast-forward `git pull` from remote.
 
 When `ref.set(...)` is omitted, lineage repo `ref` is resolved with precedence:
@@ -510,6 +524,11 @@ External task names and output contracts remain stable (`observeSql*`, `observeJ
 - Java flows include class calls/instantiations and scoped field, parameter, local,
   argument, and return relationships. Object identity and interprocedural resolution
   are conservative; uncertain relationships carry `APPROXIMATE` or `UNRESOLVED`.
+- With `systemId`, stitching joins on equal `source-ref`/`target-ref`, including Java↔SQL
+  joins. Ref joins never mix relation kinds (`dataflow` with `call`) and report
+  `evidence-kind="typed-ref-<kind>"`. Hops without refs (call results, literals,
+  unresolved values) fall back to legacy endpoint matching. Merge promotes `table` refs to
+  `view` refs when a view definition for that object is observed.
 - Per-processor app outputs are exported from `lineage/app/xir` during `8.export`.
 
 ---

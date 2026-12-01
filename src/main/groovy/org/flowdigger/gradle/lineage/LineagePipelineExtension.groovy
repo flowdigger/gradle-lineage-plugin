@@ -1,6 +1,8 @@
 package org.flowdigger.gradle.lineage
 
 class LineagePipelineExtension {
+    /** Stable system identity used in typed stitching refs (urn:fd:<kind>:<systemId>:...). */
+    String systemId
     String sourceRoot
     String buildRoot
     Boolean skipLineageValidations

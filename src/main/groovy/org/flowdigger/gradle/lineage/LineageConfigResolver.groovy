@@ -17,6 +17,7 @@ class LineageConfigResolver {
         def verifyVreOverride = project.findProperty('verifyVreJavaLineageCoverage')
         def verifyVreJavaLineageCoverage = parseBool(verifyVreOverride != null ? verifyVreOverride : ext.verifyVreJavaLineageCoverage)
         def schemaAliases = normalizeSchemaAliases(ext.schemaAliases)
+        def systemId = normalizeSystemId(ext.systemId)
         def legacySchemaNames = canonicalSchemaNames(ext.schemaNames as List<?>, schemaAliases, false)
         def architectureModelFile = (ext.architectureModelFile ?: "${sourceRoot}/architecture/vortex-archimate-risk.xml").toString()
         def architectureProcessedFile = (ext.architectureProcessedFile ?: "${buildRoot}/6.stitch/architecture/${new File(architectureModelFile).name}").toString()
@@ -166,6 +167,7 @@ class LineageConfigResolver {
                 buildRoot: buildRoot,
                 skipValidations: skipValidations,
                 verifyVreJavaLineageCoverage: verifyVreJavaLineageCoverage,
+                systemId: systemId,
                 schemaNames: schemaNames,
                 schemaPat: "{${schemaNames.join(',')}}",
                 repos: repoConfigs,
@@ -185,6 +187,16 @@ class LineageConfigResolver {
                 uniformStages: ext.stages.items,
                 appSticherStylesheet: appSticherStylesheet
         ]
+    }
+
+    static String normalizeSystemId(Object value) {
+        if (value == null) return ''
+        def systemId = value.toString().trim()
+        if (systemId.isEmpty()) return ''
+        if (!(systemId ==~ /[a-z0-9]([a-z0-9-]*[a-z0-9])?/)) {
+            throw new GradleException("lineagePipeline.systemId '${systemId}' must be a lowercase slug of letters, digits and inner hyphens.")
+        }
+        systemId
     }
 
     static String resolveBuildRoot(Project project, LineagePipelineExtension ext) {

@@ -5,7 +5,8 @@
                 xmlns:map="http://www.w3.org/2005/xpath-functions/map"
                 xmlns:f="urn:direct-flow-java"
                 xmlns:jv="urn:java-value-flow"
-                exclude-result-prefixes="xs f map jv"
+                xmlns:fd="urn:flowdigger:ref"
+                exclude-result-prefixes="xs f map jv fd"
                 expand-text="yes">
     <xsl:include href="java-values-direct-flow.xsl"/>
 
@@ -135,6 +136,13 @@
                                  resolution-status="{if (starts-with($targetFqn, '__unresolved__.')) then 'UNRESOLVED'
                                                      else if (@resolution-status = ('PROVEN', 'APPROXIMATE', 'UNRESOLVED'))
                                                      then @resolution-status else 'APPROXIMATE'}">
+                        <xsl:if test="$fd:system-id ne ''">
+                            <xsl:attribute name="kind" select="'call'"/>
+                            <xsl:variable name="source-ref" select="fd:java-class-ref($sourceFqn)"/>
+                            <xsl:variable name="target-ref" select="fd:java-class-ref($targetFqn)"/>
+                            <xsl:if test="exists($source-ref)"><xsl:attribute name="source-ref" select="$source-ref"/></xsl:if>
+                            <xsl:if test="exists($target-ref)"><xsl:attribute name="target-ref" select="$target-ref"/></xsl:if>
+                        </xsl:if>
                         <xsl:for-each-group select="$evidenceRefs" group-by=".">
                             <xsl:sort select="current-grouping-key()"/>
                             <evidence ref="{current-grouping-key()}"/>

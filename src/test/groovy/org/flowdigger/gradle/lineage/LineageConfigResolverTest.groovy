@@ -37,6 +37,28 @@ class LineageConfigResolverTest {
     }
 
     @Test
+    void "validates optional systemId slug"() {
+        def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+        def ext = baseExtension(tempDir)
+        ext.repos.repo {
+            uri.set('https://github.com/example/demo-lineage.git')
+            sourceSet('sql') {
+                parserPlugin.set('plsql')
+                sourceDirectory.set('sql')
+                includes.set(['**/*.sql'])
+            }
+        }
+        assertEquals('', LineageConfigResolver.resolve(project, ext).systemId)
+        ext.systemId = ' orders-db '
+        assertEquals('orders-db', LineageConfigResolver.resolve(project, ext).systemId)
+        ['Orders', 'orders_db', '-orders', 'orders-', 'a:b'].each { invalid ->
+            ext.systemId = invalid
+            assertTrue(assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+                    .message.contains('lineagePipeline.systemId'))
+        }
+    }
+
+    @Test
     void "rejects conflicting and chained schema aliases"() {
         def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
         def ext = baseExtension(tempDir)
