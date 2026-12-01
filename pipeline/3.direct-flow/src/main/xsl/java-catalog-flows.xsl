@@ -57,7 +57,7 @@
                 <xsl:variable name="callee" select="if ($inner) then jv:callee($inner, $methods) else ()"/>
                 <xsl:variable name="rule" select="if ($inner and empty($callee) and $inner-owner ne '')
                         then jv:rule($inner-owner, string($inner/@name), count($inner/arguments/argument)) else ()"/>
-                <xsl:sequence select="if ($callee) then string($callee/@return-type)
+                <xsl:sequence select="if ($callee) then string($callee[1]/@return-type)
                         else if ($rule/@role = 'passthrough' and tokenize($rule/@from, ' ') = 'receiver'
                                  and tokenize($rule/@to, ' ') = 'return') then $inner-owner
                         else ''"/>
@@ -68,12 +68,24 @@
         </xsl:choose>
     </xsl:function>
 
-    <xsl:function name="jv:callee" as="element(method)?">
+    <!-- Concrete types implementing or extending a type, per the merged type facts. -->
+    <xsl:function name="jv:implementors" as="xs:string*">
+        <xsl:param name="name" as="xs:string"/>
+        <xsl:sequence select="$jv:types[@name ne $name][not(@kind = 'interface') and not(@abstract = 'true')]
+                [jv:supertypes(string(@name)) = $name]/@name ! string()"/>
+    </xsl:function>
+
+    <!--
+      Callees of a call: the unique method on the call owner (by arity, then exact parameter types);
+      otherwise class hierarchy analysis over implementors (@Primary narrows), then inherited methods.
+    -->
+    <xsl:function name="jv:callee" as="element(method)*">
         <xsl:param name="call" as="element(call)"/>
         <xsl:param name="methods" as="element(method)*"/>
         <xsl:variable name="owner" select="jv:call-owner($call, $methods)"/>
+        <xsl:variable name="arity" select="count($call/arguments/argument)"/>
         <xsl:variable name="candidates" select="$methods[@owner = $owner and @name = $call/@name]
-                [count(parameters/parameter) = count($call/arguments/argument)]" as="element(method)*"/>
+                [count(parameters/parameter) = $arity]" as="element(method)*"/>
         <xsl:variable name="exact" as="element(method)*">
             <xsl:for-each select="$candidates">
                 <xsl:variable name="candidate" select="."/>
@@ -85,8 +97,23 @@
                 </xsl:if>
             </xsl:for-each>
         </xsl:variable>
-        <xsl:sequence select="if (count($candidates) = 1) then $candidates
-                else if (count($exact) = 1) then $exact else ()"/>
+        <xsl:choose>
+            <xsl:when test="count($candidates) = 1"><xsl:sequence select="$candidates"/></xsl:when>
+            <xsl:when test="count($exact) = 1"><xsl:sequence select="$exact"/></xsl:when>
+            <xsl:when test="exists($candidates) or $owner eq '' or empty($jv:types)"/>
+            <xsl:otherwise>
+                <xsl:variable name="implementors" select="jv:implementors($owner)"/>
+                <xsl:variable name="implementations" select="$methods[@owner = $implementors and @name = $call/@name]
+                        [count(parameters/parameter) = $arity]"/>
+                <xsl:variable name="primary" select="$implementations[@owner = $jv:types[annotation/@name =
+                        'org.springframework.context.annotation.Primary']/@name]"/>
+                <xsl:variable name="inherited" select="$methods[@owner = jv:supertypes($owner)[. ne $owner] and @name = $call/@name]
+                        [count(parameters/parameter) = $arity]"/>
+                <xsl:sequence select="if (exists($primary)) then $primary
+                        else if (exists($implementations)) then $implementations
+                        else $inherited"/>
+            </xsl:otherwise>
+        </xsl:choose>
     </xsl:function>
 
     <!-- SQL analysis ======================================================= -->

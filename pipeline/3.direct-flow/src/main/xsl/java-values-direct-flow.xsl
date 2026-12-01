@@ -107,8 +107,8 @@
             <xsl:for-each select="calls/call">
                 <xsl:variable name="call" select="."/>
                 <xsl:variable name="owner" select="jv:call-owner($call, $methods)"/>
-                <xsl:variable name="callee" select="jv:callee($call, $methods)"/>
-                <xsl:variable name="rule" select="if (empty($callee) and $owner ne '' and exists($jv:catalog))
+                <xsl:variable name="callees" select="jv:callee($call, $methods)"/>
+                <xsl:variable name="rule" select="if (empty($callees) and $owner ne '' and exists($jv:catalog))
                         then jv:rule($owner, string($call/@name), count($call/arguments/argument)) else ()"/>
                 <xsl:variable name="result-used" select="$method/value-flows/value-flow/@source = $call/@result-id or
                         $method/calls/call/arguments/argument/read/@ref = $call/@result-id or
@@ -122,81 +122,103 @@
                             <xsl:with-param name="rule" select="$rule"/>
                         </xsl:call-template>
                     </xsl:when>
-                    <xsl:otherwise>
-                        <xsl:if test="empty($callee)">
-                            <xsl:call-template name="jv:direct-flow">
-                                <xsl:with-param name="source" select="string($call/@receiver)"/>
-                                <xsl:with-param name="target" select="concat('__unresolved__|', $call/@id, '|', $call/@name)"/>
-                                <xsl:with-param name="operation" select="'call'"/>
-                                <xsl:with-param name="status" select="'UNRESOLVED'"/>
+                    <xsl:when test="empty($callees)">
+                        <xsl:call-template name="jv:direct-flow">
+                            <xsl:with-param name="source" select="string($call/@receiver)"/>
+                            <xsl:with-param name="target" select="concat('__unresolved__|', $call/@id, '|', $call/@name)"/>
+                            <xsl:with-param name="operation" select="'call'"/>
+                            <xsl:with-param name="status" select="'UNRESOLVED'"/>
+                            <xsl:with-param name="method" select="$method"/>
+                            <xsl:with-param name="position" select="string($call/@line)"/>
+                        </xsl:call-template>
+                        <xsl:if test="exists($jv:catalog) and $owner ne '' and not($owner = $jv:types/@name)">
+                            <xsl:call-template name="jv:diagnostic">
+                                <xsl:with-param name="code" select="'unmodeled-call'"/>
                                 <xsl:with-param name="method" select="$method"/>
-                                <xsl:with-param name="position" select="string($call/@line)"/>
+                                <xsl:with-param name="call" select="$call"/>
+                                <xsl:with-param name="owner" select="$owner"/>
                             </xsl:call-template>
-                            <xsl:if test="exists($jv:catalog) and $owner ne '' and not($owner = $jv:types/@name)">
-                                <xsl:call-template name="jv:diagnostic">
-                                    <xsl:with-param name="code" select="'unmodeled-call'"/>
-                                    <xsl:with-param name="method" select="$method"/>
-                                    <xsl:with-param name="call" select="$call"/>
-                                    <xsl:with-param name="owner" select="$owner"/>
-                                </xsl:call-template>
-                            </xsl:if>
-                        </xsl:if>
-                        <xsl:if test="$callee and exists($jv:catalog)">
-                            <xsl:call-template name="jv:direct-flow">
-                                <xsl:with-param name="source" select="concat('java|', $method/@id)"/>
-                                <xsl:with-param name="target" select="concat('java|', $callee/@id)"/>
-                                <xsl:with-param name="operation" select="'invokes-method'"/>
-                                <xsl:with-param name="status" select="'APPROXIMATE'"/>
-                                <xsl:with-param name="method" select="$method"/>
-                                <xsl:with-param name="position" select="string($call/@line)"/>
-                                <xsl:with-param name="kind" select="'call'"/>
-                                <xsl:with-param name="source-ref" select="fd:ref('method', 'java', fd:java-member(string($method/@id)))"/>
-                                <xsl:with-param name="target-ref" select="fd:ref('method', 'java', fd:java-member(string($callee/@id)))"/>
-                            </xsl:call-template>
-                            <xsl:if test="$callee/@synthetic or $jv:types[@name = $callee/@owner]/@kind = 'record'">
-                                <xsl:for-each select="distinct-values($callee/value-flows/value-flow/@source
-                                        [matches(., '^java\|[^|#]+\|field\|this\|[^|]+$')])">
-                                    <xsl:call-template name="jv:direct-flow">
-                                        <xsl:with-param name="source" select="string($call/@receiver)"/>
-                                        <xsl:with-param name="target" select="."/>
-                                        <xsl:with-param name="operation" select="'receiver-field'"/>
-                                        <xsl:with-param name="status" select="'APPROXIMATE'"/>
-                                        <xsl:with-param name="method" select="$method"/>
-                                        <xsl:with-param name="position" select="string($call/@line)"/>
-                                    </xsl:call-template>
-                                </xsl:for-each>
-                            </xsl:if>
                         </xsl:if>
                         <xsl:for-each select="arguments/argument">
-                            <xsl:variable name="argument" select="."/>
-                            <xsl:variable name="target" select="if ($callee)
-                                    then string($callee/parameters/parameter[@position = $argument/@position]/@id)
-                                    else concat('__unresolved__|', $call/@id, '|argument|', @position)"/>
+                            <xsl:variable name="target" select="concat('__unresolved__|', $call/@id, '|argument|', @position)"/>
                             <xsl:for-each select="read">
                                 <xsl:call-template name="jv:direct-flow">
                                     <xsl:with-param name="source" select="string(@ref)"/>
                                     <xsl:with-param name="target" select="$target"/>
                                     <xsl:with-param name="operation" select="'argument'"/>
-                                    <xsl:with-param name="status" select="if (empty($callee) or @resolution-status = 'UNRESOLVED')
-                                            then 'UNRESOLVED' else 'APPROXIMATE'"/>
+                                    <xsl:with-param name="status" select="'UNRESOLVED'"/>
                                     <xsl:with-param name="method" select="$method"/>
                                     <xsl:with-param name="position" select="string($call/@line)"/>
-                                    <xsl:with-param name="extra-evidence" select="if ($callee) then jv:evidence($callee, string($callee/@line)) else ()"/>
                                 </xsl:call-template>
                             </xsl:for-each>
                         </xsl:for-each>
                         <xsl:if test="$result-used">
                             <xsl:call-template name="jv:direct-flow">
-                                <xsl:with-param name="source" select="if ($callee) then string($callee/@return-id)
-                                        else concat('__unresolved__|', $call/@id, '|return')"/>
+                                <xsl:with-param name="source" select="concat('__unresolved__|', $call/@id, '|return')"/>
                                 <xsl:with-param name="target" select="string($call/@result-id)"/>
                                 <xsl:with-param name="operation" select="'return'"/>
-                                <xsl:with-param name="status" select="if ($callee) then 'APPROXIMATE' else 'UNRESOLVED'"/>
+                                <xsl:with-param name="status" select="'UNRESOLVED'"/>
                                 <xsl:with-param name="method" select="$method"/>
                                 <xsl:with-param name="position" select="string($call/@line)"/>
-                                <xsl:with-param name="extra-evidence" select="if ($callee) then jv:evidence($callee, string($callee/@line)) else ()"/>
                             </xsl:call-template>
                         </xsl:if>
+                    </xsl:when>
+                    <xsl:otherwise>
+                        <xsl:for-each select="$callees">
+                            <xsl:variable name="callee" select="."/>
+                            <xsl:variable name="callee-evidence" select="jv:evidence($callee, string($callee/@line))"/>
+                            <xsl:if test="exists($jv:catalog)">
+                                <xsl:call-template name="jv:direct-flow">
+                                    <xsl:with-param name="source" select="concat('java|', $method/@id)"/>
+                                    <xsl:with-param name="target" select="concat('java|', $callee/@id)"/>
+                                    <xsl:with-param name="operation" select="'invokes-method'"/>
+                                    <xsl:with-param name="status" select="'APPROXIMATE'"/>
+                                    <xsl:with-param name="method" select="$method"/>
+                                    <xsl:with-param name="position" select="string($call/@line)"/>
+                                    <xsl:with-param name="kind" select="'call'"/>
+                                    <xsl:with-param name="source-ref" select="fd:ref('method', 'java', fd:java-member(string($method/@id)))"/>
+                                    <xsl:with-param name="target-ref" select="fd:ref('method', 'java', fd:java-member(string($callee/@id)))"/>
+                                </xsl:call-template>
+                                <xsl:if test="$callee/@synthetic or $jv:types[@name = $callee/@owner]/@kind = 'record'">
+                                    <xsl:for-each select="distinct-values($callee/value-flows/value-flow/@source
+                                            [matches(., '^java\|[^|#]+\|field\|this\|[^|]+$')])">
+                                        <xsl:call-template name="jv:direct-flow">
+                                            <xsl:with-param name="source" select="string($call/@receiver)"/>
+                                            <xsl:with-param name="target" select="."/>
+                                            <xsl:with-param name="operation" select="'receiver-field'"/>
+                                            <xsl:with-param name="status" select="'APPROXIMATE'"/>
+                                            <xsl:with-param name="method" select="$method"/>
+                                            <xsl:with-param name="position" select="string($call/@line)"/>
+                                        </xsl:call-template>
+                                    </xsl:for-each>
+                                </xsl:if>
+                            </xsl:if>
+                            <xsl:for-each select="$call/arguments/argument">
+                                <xsl:variable name="target" select="string($callee/parameters/parameter[@position = current()/@position]/@id)"/>
+                                <xsl:for-each select="read">
+                                    <xsl:call-template name="jv:direct-flow">
+                                        <xsl:with-param name="source" select="string(@ref)"/>
+                                        <xsl:with-param name="target" select="$target"/>
+                                        <xsl:with-param name="operation" select="'argument'"/>
+                                        <xsl:with-param name="status" select="if (@resolution-status = 'UNRESOLVED') then 'UNRESOLVED' else 'APPROXIMATE'"/>
+                                        <xsl:with-param name="method" select="$method"/>
+                                        <xsl:with-param name="position" select="string($call/@line)"/>
+                                        <xsl:with-param name="extra-evidence" select="$callee-evidence"/>
+                                    </xsl:call-template>
+                                </xsl:for-each>
+                            </xsl:for-each>
+                            <xsl:if test="$result-used">
+                                <xsl:call-template name="jv:direct-flow">
+                                    <xsl:with-param name="source" select="string($callee/@return-id)"/>
+                                    <xsl:with-param name="target" select="string($call/@result-id)"/>
+                                    <xsl:with-param name="operation" select="'return'"/>
+                                    <xsl:with-param name="status" select="'APPROXIMATE'"/>
+                                    <xsl:with-param name="method" select="$method"/>
+                                    <xsl:with-param name="position" select="string($call/@line)"/>
+                                    <xsl:with-param name="extra-evidence" select="$callee-evidence"/>
+                                </xsl:call-template>
+                            </xsl:if>
+                        </xsl:for-each>
                     </xsl:otherwise>
                 </xsl:choose>
             </xsl:for-each>
