@@ -19,6 +19,9 @@ reconstructed from repository history and release metadata.
 - Add Java flow catalogs: built-in catalog, profile `catalogs`, validated merge task
   `mergeJavaFlowCatalog<SourceSet>`, and source-set `component`/`packageComponents`
   emitted as `component` on Java direct flows.
+- Observe Java semantic facts: types (records, interfaces, enums, supertypes, annotations,
+  constant fields), method return types and annotations, chained receivers, constant
+  argument values, and synthetic record/Lombok accessors.
 - Accept short parser plugin names (`java`, `plsql`, `tsql`) as shorthand for
   their full plugin IDs.
 

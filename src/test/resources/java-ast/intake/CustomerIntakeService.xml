@@ -1,0 +1,623 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ast source="CustomerIntakeService.java" entryRule="compilationunit">
+  <r name="compilationunit">
+    <r name="packageDeclaration">
+      <t type="PACKAGE" line="1" column="0">
+package</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="8">
+name</t>
+        </r>
+        <t type="DOT" line="1" column="12">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="13">
+jurgenei</t>
+        </r>
+        <t type="DOT" line="1" column="21">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="22">
+example</t>
+        </r>
+        <t type="DOT" line="1" column="29">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="30">
+lineage</t>
+        </r>
+        <t type="DOT" line="1" column="37">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="38">
+intake</t>
+        </r>
+      </r>
+      <t type="SEMI" line="1" column="44">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="3" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="7">
+name</t>
+        </r>
+        <t type="DOT" line="3" column="11">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="12">
+jurgenei</t>
+        </r>
+        <t type="DOT" line="3" column="20">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="21">
+example</t>
+        </r>
+        <t type="DOT" line="3" column="28">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="29">
+lineage</t>
+        </r>
+        <t type="DOT" line="3" column="36">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="37">
+LineageLoaderService</t>
+        </r>
+      </r>
+      <t type="SEMI" line="3" column="57">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="4" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="4" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="4" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="27">
+stereotype</t>
+        </r>
+        <t type="DOT" line="4" column="37">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="38">
+Service</t>
+        </r>
+      </r>
+      <t type="SEMI" line="4" column="45">
+;</t>
+    </r>
+    <r name="typeDeclaration">
+      <r name="classOrInterfaceModifier">
+        <r name="annotation">
+          <t type="AT" line="6" column="0">
+@</t>
+          <r name="qualifiedName">
+            <r name="identifier">
+              <t type="IDENTIFIER" line="6" column="1">
+Service</t>
+            </r>
+          </r>
+        </r>
+      </r>
+      <r name="classOrInterfaceModifier">
+        <t type="PUBLIC" line="7" column="0">
+public</t>
+      </r>
+      <r name="classDeclaration">
+        <t type="CLASS" line="7" column="7">
+class</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="13">
+CustomerIntakeService</t>
+        </r>
+        <r name="classBody">
+          <t type="LBRACE" line="7" column="35">
+{</t>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="9" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="FINAL" line="9" column="12">
+final</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="classOrInterfaceType">
+                    <r name="classType">
+                      <r name="typeIdentifier">
+                        <t type="IDENTIFIER" line="9" column="18">
+RawCustomerRepository</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="9" column="40">
+repository</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="9" column="50">
+;</t>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="10" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="FINAL" line="10" column="12">
+final</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="classOrInterfaceType">
+                    <r name="classType">
+                      <r name="typeIdentifier">
+                        <t type="IDENTIFIER" line="10" column="18">
+LineageLoaderService</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="10" column="39">
+loader</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="10" column="45">
+;</t>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PUBLIC" line="12" column="4">
+public</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="constructorDeclaration">
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="12" column="11">
+CustomerIntakeService</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="12" column="32">
+(</t>
+                  <r name="formalParameter">
+                    <r name="typeType">
+                      <r name="classOrInterfaceType">
+                        <r name="classType">
+                          <r name="typeIdentifier">
+                            <t type="IDENTIFIER" line="12" column="33">
+RawCustomerRepository</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="12" column="55">
+repository</t>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="COMMA" line="12" column="65">
+,</t>
+                  <r name="formalParameterList">
+                    <r name="formalParameter">
+                      <r name="typeType">
+                        <r name="classOrInterfaceType">
+                          <r name="classType">
+                            <r name="typeIdentifier">
+                              <t type="IDENTIFIER" line="12" column="67">
+LineageLoaderService</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <r name="variableDeclaratorId">
+                        <r name="identifier">
+                          <t type="IDENTIFIER" line="12" column="88">
+loader</t>
+                        </r>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="12" column="94">
+)</t>
+                </r>
+                <r name="block">
+                  <t type="LBRACE" line="12" column="96">
+{</t>
+                  <r name="blockStatement">
+                    <r name="statement">
+                      <r name="expression">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <t type="THIS" line="13" column="8">
+this</t>
+                            </r>
+                          </r>
+                          <t type="DOT" line="13" column="12">
+.</t>
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="13" column="13">
+repository</t>
+                          </r>
+                        </r>
+                        <t type="ASSIGN" line="13" column="24">
+=</t>
+                        <r name="expression">
+                          <r name="primary">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="13" column="26">
+repository</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="SEMI" line="13" column="36">
+;</t>
+                    </r>
+                  </r>
+                  <r name="blockStatement">
+                    <r name="statement">
+                      <r name="expression">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <t type="THIS" line="14" column="8">
+this</t>
+                            </r>
+                          </r>
+                          <t type="DOT" line="14" column="12">
+.</t>
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="14" column="13">
+loader</t>
+                          </r>
+                        </r>
+                        <t type="ASSIGN" line="14" column="20">
+=</t>
+                        <r name="expression">
+                          <r name="primary">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="14" column="22">
+loader</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="SEMI" line="14" column="28">
+;</t>
+                    </r>
+                  </r>
+                  <t type="RBRACE" line="15" column="4">
+}</t>
+                </r>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PUBLIC" line="17" column="4">
+public</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="methodDeclaration">
+                <r name="typeTypeOrVoid">
+                  <t type="VOID" line="17" column="11">
+void</t>
+                </r>
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="17" column="16">
+register</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="17" column="24">
+(</t>
+                  <r name="formalParameter">
+                    <r name="typeType">
+                      <r name="classOrInterfaceType">
+                        <r name="classType">
+                          <r name="typeIdentifier">
+                            <t type="IDENTIFIER" line="17" column="25">
+CustomerIntake</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="17" column="40">
+intake</t>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="17" column="46">
+)</t>
+                </r>
+                <r name="methodBody">
+                  <r name="block">
+                    <t type="LBRACE" line="17" column="48">
+{</t>
+                    <r name="blockStatement">
+                      <r name="localVariableDeclaration">
+                        <r name="typeType">
+                          <r name="classOrInterfaceType">
+                            <r name="classType">
+                              <r name="typeIdentifier">
+                                <t type="IDENTIFIER" line="18" column="8">
+String</t>
+                              </r>
+                            </r>
+                          </r>
+                        </r>
+                        <r name="variableDeclarators">
+                          <r name="variableDeclarator">
+                            <r name="variableDeclaratorId">
+                              <r name="identifier">
+                                <t type="IDENTIFIER" line="18" column="15">
+name</t>
+                              </r>
+                            </r>
+                            <t type="ASSIGN" line="18" column="20">
+=</t>
+                            <r name="variableInitializer">
+                              <r name="expression">
+                                <r name="expression">
+                                  <r name="expression">
+                                    <r name="primary">
+                                      <r name="identifier">
+                                        <t type="IDENTIFIER" line="18" column="22">
+intake</t>
+                                      </r>
+                                    </r>
+                                  </r>
+                                  <t type="DOT" line="18" column="28">
+.</t>
+                                  <r name="methodCall">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="18" column="29">
+customerName</t>
+                                    </r>
+                                    <r name="arguments">
+                                      <t type="LPAREN" line="18" column="41">
+(</t>
+                                      <t type="RPAREN" line="18" column="42">
+)</t>
+                                    </r>
+                                  </r>
+                                </r>
+                                <t type="DOT" line="18" column="43">
+.</t>
+                                <r name="methodCall">
+                                  <r name="identifier">
+                                    <t type="IDENTIFIER" line="18" column="44">
+trim</t>
+                                  </r>
+                                  <r name="arguments">
+                                    <t type="LPAREN" line="18" column="48">
+(</t>
+                                    <t type="RPAREN" line="18" column="49">
+)</t>
+                                  </r>
+                                </r>
+                              </r>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="SEMI" line="18" column="50">
+;</t>
+                    </r>
+                    <r name="blockStatement">
+                      <r name="statement">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <r name="identifier">
+                                <t type="IDENTIFIER" line="19" column="8">
+repository</t>
+                              </r>
+                            </r>
+                          </r>
+                          <t type="DOT" line="19" column="18">
+.</t>
+                          <r name="methodCall">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="19" column="19">
+insert</t>
+                            </r>
+                            <r name="arguments">
+                              <t type="LPAREN" line="19" column="25">
+(</t>
+                              <r name="expressionList">
+                                <r name="expression">
+                                  <r name="expression">
+                                    <r name="primary">
+                                      <r name="identifier">
+                                        <t type="IDENTIFIER" line="19" column="26">
+intake</t>
+                                      </r>
+                                    </r>
+                                  </r>
+                                  <t type="DOT" line="19" column="32">
+.</t>
+                                  <r name="methodCall">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="19" column="33">
+customerId</t>
+                                    </r>
+                                    <r name="arguments">
+                                      <t type="LPAREN" line="19" column="43">
+(</t>
+                                      <t type="RPAREN" line="19" column="44">
+)</t>
+                                    </r>
+                                  </r>
+                                </r>
+                                <t type="COMMA" line="19" column="45">
+,</t>
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="19" column="47">
+name</t>
+                                    </r>
+                                  </r>
+                                </r>
+                                <t type="COMMA" line="19" column="51">
+,</t>
+                                <r name="expression">
+                                  <r name="expression">
+                                    <r name="primary">
+                                      <r name="identifier">
+                                        <t type="IDENTIFIER" line="19" column="53">
+intake</t>
+                                      </r>
+                                    </r>
+                                  </r>
+                                  <t type="DOT" line="19" column="59">
+.</t>
+                                  <r name="methodCall">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="19" column="60">
+city</t>
+                                    </r>
+                                    <r name="arguments">
+                                      <t type="LPAREN" line="19" column="64">
+(</t>
+                                      <t type="RPAREN" line="19" column="65">
+)</t>
+                                    </r>
+                                  </r>
+                                </r>
+                                <t type="COMMA" line="19" column="66">
+,</t>
+                                <r name="expression">
+                                  <r name="expression">
+                                    <r name="primary">
+                                      <r name="identifier">
+                                        <t type="IDENTIFIER" line="19" column="68">
+intake</t>
+                                      </r>
+                                    </r>
+                                  </r>
+                                  <t type="DOT" line="19" column="74">
+.</t>
+                                  <r name="methodCall">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="19" column="75">
+annualRevenue</t>
+                                    </r>
+                                    <r name="arguments">
+                                      <t type="LPAREN" line="19" column="88">
+(</t>
+                                      <t type="RPAREN" line="19" column="89">
+)</t>
+                                    </r>
+                                  </r>
+                                </r>
+                              </r>
+                              <t type="RPAREN" line="19" column="90">
+)</t>
+                            </r>
+                          </r>
+                        </r>
+                        <t type="SEMI" line="19" column="91">
+;</t>
+                      </r>
+                    </r>
+                    <r name="blockStatement">
+                      <r name="statement">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <r name="identifier">
+                                <t type="IDENTIFIER" line="20" column="8">
+loader</t>
+                              </r>
+                            </r>
+                          </r>
+                          <t type="DOT" line="20" column="14">
+.</t>
+                          <r name="methodCall">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="20" column="15">
+runLoad</t>
+                            </r>
+                            <r name="arguments">
+                              <t type="LPAREN" line="20" column="22">
+(</t>
+                              <t type="RPAREN" line="20" column="23">
+)</t>
+                            </r>
+                          </r>
+                        </r>
+                        <t type="SEMI" line="20" column="24">
+;</t>
+                      </r>
+                    </r>
+                    <t type="RBRACE" line="21" column="4">
+}</t>
+                  </r>
+                </r>
+              </r>
+            </r>
+          </r>
+          <t type="RBRACE" line="22" column="0">
+}</t>
+        </r>
+      </r>
+    </r>
+    <t type="EOF" line="23" column="0">
+&lt;EOF&gt;</t>
+  </r>
+</ast>

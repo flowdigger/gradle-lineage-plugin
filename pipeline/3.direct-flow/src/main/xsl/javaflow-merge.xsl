@@ -97,6 +97,12 @@
                     </edge>
                 </xsl:for-each-group>
             </edges>
+            <types>
+                <xsl:for-each-group select="($graphs, $external-graphs)/types/type" group-by="@name">
+                    <xsl:sort select="current-grouping-key()"/>
+                    <xsl:sequence select="current-group()[1]"/>
+                </xsl:for-each-group>
+            </types>
             <methods>
                 <xsl:for-each select="$graphs/methods/method">
                     <xsl:sort select="@id"/>

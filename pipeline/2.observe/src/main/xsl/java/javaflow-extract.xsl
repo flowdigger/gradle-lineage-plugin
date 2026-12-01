@@ -79,7 +79,7 @@
         <xsl:variable name="packageName" as="xs:string"
                       select="jf:qualified-name((.//r[@name='packageDeclaration']/r[@name='qualifiedName'])[1])"/>
         <xsl:variable name="className" as="xs:string"
-                      select="jf:clean-text((.//r[@name='classDeclaration'][1]/r[@name='identifier'][1]/t[@type='IDENTIFIER'])[1])"/>
+                      select="jf:clean-text((.//r[@name = $jv:type-kinds][1]/r[@name='identifier'][1]/t[@type='IDENTIFIER'])[1])"/>
         <xsl:variable name="sourceClass" as="xs:string"
                       select="if ($packageName ne '' and $className ne '') then $packageName || '.' || $className else $className"/>
 
@@ -165,7 +165,7 @@
                 <xsl:variable name="methodName" as="xs:string" select="jf:method-name(.)"/>
                 <xsl:variable name="lineNo" as="xs:string" select="jf:line-no(.)"/>
                 <xsl:variable name="method" select="ancestor::r[@name = 'methodDeclaration'][1]"/>
-                <xsl:variable name="class" select="ancestor::r[@name = 'classDeclaration'][1]"/>
+                <xsl:variable name="class" select="ancestor::r[@name = $jv:type-kinds][1]"/>
                 <xsl:variable name="owner" select="if ($class) then jv:owner($class, $packageName) else $sourceClass"/>
                 <xsl:variable name="receiver" as="map(*)?"
                               select="if ($method and $class) then jv:receiver(., $method, $class, $owner, $packageName, $imports) else ()"/>
@@ -195,7 +195,7 @@
                               select="string(((preceding-sibling::t[@type='NEW'][1], ancestor::r[@name='expression'][1]/t[@type='NEW'][1])[1]/@line)[1])"/>
                 <xsl:variable name="targetClass" as="xs:string"
                               select="if ($createdRaw ne '') then jf:resolve-type($createdRaw, $packageName, $imports) else ''"/>
-                <xsl:variable name="class" select="ancestor::r[@name = 'classDeclaration'][1]"/>
+                <xsl:variable name="class" select="ancestor::r[@name = $jv:type-kinds][1]"/>
                 <xsl:variable name="owner" select="if ($class) then jv:owner($class, $packageName) else $sourceClass"/>
                 <xsl:if test="$owner ne '' and $targetClass ne ''">
                     <xsl:sequence select="map{
@@ -244,6 +244,11 @@
                           resolution-status="{?resolution}"/>
                 </xsl:for-each>
             </edges>
+            <xsl:call-template name="jv:types">
+                <xsl:with-param name="package" select="$packageName"/>
+                <xsl:with-param name="imports" select="$imports"/>
+                <xsl:with-param name="artifact" select="$artifact"/>
+            </xsl:call-template>
             <xsl:call-template name="jv:extract">
                 <xsl:with-param name="package" select="$packageName"/>
                 <xsl:with-param name="imports" select="$imports"/>

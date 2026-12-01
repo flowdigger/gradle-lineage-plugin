@@ -205,6 +205,15 @@ unknown roles, malformed `method` patterns, and two rules matching the same call
 alternatives (`trim|strip`) and `args` is `*`, empty, or a list ending in `*`. Matching uses owner,
 name, and arity. Java direct flows carry `component` when one applies.
 
+Java observation (`2.observe`) records semantic facts used by later stages: a `types` section
+per file (kind, `extends`/`implements`, annotations with attribute values, record components,
+fields with constant `value`), method `return-type`/`static`/annotations, parameter annotations,
+call `receiver-call` for chained receivers, and argument `value` for compile-time constant
+strings (literals, text blocks, `+` concatenation, `static final` fields). Record accessors and
+Lombok `@Data`/`@Getter`/`@Setter`/`@Value` accessors are emitted as synthetic methods
+(`synthetic="record|lombok"`); explicit methods win. Constructors are not yet observed.
+`javaflow-merge` unions `types` from own and external observations.
+
 `syncLineageRepos` clones/updates configured repositories under `sourceRoot` before parse tasks. For existing checkouts, it fetches remotes, checks out configured `ref`, then runs fast-forward `git pull` from remote.
 
 When `ref.set(...)` is omitted, lineage repo `ref` is resolved with precedence:
