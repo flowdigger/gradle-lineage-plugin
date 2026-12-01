@@ -22,6 +22,9 @@ reconstructed from repository history and release metadata.
 - Observe Java semantic facts: types (records, interfaces, enums, supertypes, annotations,
   constant fields), method return types and annotations, chained receivers, constant
   argument values, and synthetic record/Lombok accessors.
+- Derive catalog-driven Java flows: entries, passthroughs, SQL carriers with a lightweight
+  DML analyzer (column-level binds, routine calls), sinks, method invocations, record field
+  access and diagnostics; add `routine-ref` on SQL direct flows.
 - Accept short parser plugin names (`java`, `plsql`, `tsql`) as shorthand for
   their full plugin IDs.
 

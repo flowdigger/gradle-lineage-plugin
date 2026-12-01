@@ -214,6 +214,26 @@ Lombok `@Data`/`@Getter`/`@Setter`/`@Value` accessors are emitted as synthetic m
 (`synthetic="record|lombok"`); explicit methods win. Constructors are not yet observed.
 `javaflow-merge` unions `types` from own and external observations.
 
+With a flow catalog, Java derivation (`3.direct-flow`) adds catalog-driven flows, each
+tagged with `catalog-rule`:
+
+| Rule role | Emitted flows |
+|-----------|---------------|
+| `entry` | `entry|<channel>|<label>` → method (`kind=call`) and → each parameter; HTTP labels are `VERB /class-path/method-path`; ref `urn:fd:entry:<sys>:<channel>:<label>` |
+| `passthrough` | `from` (receiver, args, `arg:N`) → `to` (return, receiver) |
+| `sql-carrier` | constant SQL (literal, text block, concatenation, `static final`, local initializer) is analyzed: INSERT/UPDATE bind arguments → `<schema>.<table>.<column>` (`precision=column`) plus column → table `contained-in` (`precision=coarse`); MERGE/DELETE/unmapped binds → table (`coarse`); SELECT tables → call result (`sql-read`); `begin x; end;`, `{call x}`, `call x` → `proc-call` to `urn:fd:routine:<sys>:<schema>:<name>` |
+| `proc-call` | constant routine name argument → `proc-call` |
+| `sink` / `source` | arguments → `java|<type>|sink`; `source|<rule>` → call result |
+| `ignore` | nothing |
+
+Resolved internal calls add method-level `invokes-method` call flows; record/Lombok accessors
+add `receiver-field` flows (receiver → accessed field). Chained calls resolve their owner from
+the inner call's return type. Unqualified SQL objects use the source set's first
+`sqlSchemaNames` entry. Non-constant SQL, unparsed SQL and external calls without a rule yield
+`<diagnostic code="dynamic-sql|dynamic-routine|unparsed-sql|unmodeled-call">` in the Java direct
+flow file. SQL direct flows carry `routine-ref` (enclosing procedure) when `systemId` is set, so
+Java `proc-call` targets meet the SQL statements of that routine.
+
 `syncLineageRepos` clones/updates configured repositories under `sourceRoot` before parse tasks. For existing checkouts, it fetches remotes, checks out configured `ref`, then runs fast-forward `git pull` from remote.
 
 When `ref.set(...)` is omitted, lineage repo `ref` is resolved with precedence:
