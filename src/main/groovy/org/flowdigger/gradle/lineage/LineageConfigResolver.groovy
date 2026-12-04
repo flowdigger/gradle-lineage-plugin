@@ -18,6 +18,10 @@ class LineageConfigResolver {
         def verifyVreJavaLineageCoverage = parseBool(verifyVreOverride != null ? verifyVreOverride : ext.verifyVreJavaLineageCoverage)
         def schemaAliases = normalizeSchemaAliases(ext.schemaAliases)
         def systemId = normalizeSystemId(ext.systemId)
+        def reachabilityMaxRounds = (ext.reachabilityMaxRounds ?: 1000) as Integer
+        if (reachabilityMaxRounds < 1) {
+            throw new GradleException("lineagePipeline.reachabilityMaxRounds must be positive, got ${reachabilityMaxRounds}.")
+        }
         def legacySchemaNames = canonicalSchemaNames(ext.schemaNames as List<?>, schemaAliases, false)
         def architectureModelFile = (ext.architectureModelFile ?: "${sourceRoot}/architecture/vortex-archimate-risk.xml").toString()
         def architectureProcessedFile = (ext.architectureProcessedFile ?: "${buildRoot}/6.stitch/architecture/${new File(architectureModelFile).name}").toString()
@@ -187,6 +191,7 @@ class LineageConfigResolver {
                 skipValidations: skipValidations,
                 verifyVreJavaLineageCoverage: verifyVreJavaLineageCoverage,
                 systemId: systemId,
+                reachabilityMaxRounds: reachabilityMaxRounds,
                 schemaNames: schemaNames,
                 schemaPat: "{${schemaNames.join(',')}}",
                 repos: repoConfigs,

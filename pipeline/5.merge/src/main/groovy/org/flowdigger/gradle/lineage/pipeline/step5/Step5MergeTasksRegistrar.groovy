@@ -97,6 +97,16 @@ class Step5MergeTasksRegistrar {
             ctx.setFileProperty(t, 'outputFile', "${ctx.mergeRoot}/direct-flows.merged.xml")
             t.outputExtension.set('.xml')
             t.outputFormat.set('beautified')
+            t.finalizedBy('computeLineageReachability')
+        }
+        ctx.project.tasks.register('computeLineageReachability', ctx.xsltTaskClass) { t ->
+            t.group = 'lineage'
+            t.description = 'Compute entry-to-store reachability over merged direct flows.'
+            t.dependsOn('mergeDirectFlows')
+            ctx.setFileProperty(t, 'stylesheet', ctx.uniformAsset('mergeDirectFlows', 'reachability', '5.merge/xsl/lineage-reachability.xsl'))
+            ctx.setFileProperty(t, 'inputFile', "${ctx.mergeRoot}/direct-flows.merged.xml")
+            ctx.setFileProperty(t, 'outputFile', "${ctx.mergeRoot}/lineage-reachability.xml")
+            t.param('max-rounds-param', (ctx.cfg.reachabilityMaxRounds ?: 1000).toString())
         }
     }
 
