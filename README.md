@@ -234,6 +234,26 @@ the inner call's return type. Unqualified SQL objects use the source set's first
 flow file. SQL direct flows carry `routine-ref` (enclosing procedure) when `systemId` is set, so
 Java `proc-call` targets meet the SQL statements of that routine.
 
+Calls on interfaces or abstract types resolve via class-hierarchy analysis (CHA): when the
+declared type has no method body, all implementors' methods become callees; an `@Primary`
+implementor narrows the set. Inherited supertype methods resolve too.
+
+After `mergeDirectFlows`, `computeLineageReachability` (asset `mergeDirectFlows.reachability`,
+`5.merge/xsl/lineage-reachability.xsl`) closes every `entry` flow over the merged graph
+(refs, else legacy ids; SQL statements also hang off their `routine-ref`) into
+`5.merge/lineage-reachability.xml`:
+
+```xml
+<lineage-reachability max-rounds="1000">
+  <entry key="urn:fd:entry:example:http:POST%20/customers" name="POST /customers" rounds="7">
+    <reaches key="urn:fd:table:example:dsa:raw_customer" kind="table"/>
+  </entry>
+</lineage-reachability>
+```
+
+`lineagePipeline.reachabilityMaxRounds` (default `1000`, must be ≥ 1) bounds the BFS per entry;
+exceeding it fails with `fd:closure-budget`.
+
 `syncLineageRepos` clones/updates configured repositories under `sourceRoot` before parse tasks. For existing checkouts, it fetches remotes, checks out configured `ref`, then runs fast-forward `git pull` from remote.
 
 When `ref.set(...)` is omitted, lineage repo `ref` is resolved with precedence:

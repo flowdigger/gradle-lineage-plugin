@@ -3,6 +3,8 @@ package org.flowdigger.gradle.lineage
 class LineagePipelineExtension {
     /** Stable system identity used in typed stitching refs (urn:fd:<kind>:<systemId>:...). */
     String systemId
+    /** Budget for the entry reachability closure in 5.merge; exhausting it fails the build. */
+    Integer reachabilityMaxRounds = 1000
     String sourceRoot
     String buildRoot
     Boolean skipLineageValidations

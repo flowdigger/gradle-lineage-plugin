@@ -11,11 +11,30 @@
                 xmlns:fd="urn:flowdigger:ref"
                 exclude-result-prefixes="xs map jv fd">
 
+    <xsl:variable name="jv:root" as="document-node()?" select="/"/>
     <xsl:variable name="jv:types" as="element(type)*" select="/*/types/type"/>
+
+    <xsl:key name="jv:type" match="/*/types/type" use="@name"/>
+    <xsl:key name="jv:method" match="/*/methods/method" use="concat(@owner, '#', @name)"/>
+
+    <!-- Supertype closure (including the type itself) per known type, computed once. -->
+    <xsl:variable name="jv:supertype-map" as="map(xs:string, xs:string*)"
+            select="map:merge(for $n in distinct-values($jv:types/@name ! string()) return map:entry($n, jv:supertypes-of($n, ())))"/>
+
+    <!-- Concrete subtypes per supertype, computed once. -->
+    <xsl:variable name="jv:implementor-map" as="map(xs:string, xs:string*)"
+            select="map:merge(for $t in $jv:types[not(@kind = 'interface') and not(@abstract = 'true')],
+                                  $n in string($t/@name),
+                                  $s in $jv:supertype-map($n)[. ne $n]
+                              return map:entry($s, $n),
+                              map { 'duplicates': 'combine' })"/>
+
+    <xsl:variable name="jv:primary-types" as="xs:string*"
+            select="$jv:types[annotation/@name = 'org.springframework.context.annotation.Primary']/@name ! string()"/>
 
     <xsl:function name="jv:supertypes" as="xs:string*">
         <xsl:param name="name" as="xs:string"/>
-        <xsl:sequence select="jv:supertypes-of($name, ())"/>
+        <xsl:sequence select="if (map:contains($jv:supertype-map, $name)) then $jv:supertype-map($name) else $name[. ne '']"/>
     </xsl:function>
 
     <xsl:function name="jv:supertypes-of" as="xs:string*">
@@ -23,11 +42,19 @@
         <xsl:param name="seen" as="xs:string*"/>
         <xsl:variable name="new" select="distinct-values($todo[. ne '' and not(. = $seen)])"/>
         <xsl:sequence select="if (empty($new)) then $seen
-                else jv:supertypes-of($jv:types[@name = $new]/(extends | implements)/@type ! string(), ($seen, $new))"/>
+                else jv:supertypes-of((for $t in $new return key('jv:type', $t, $jv:root))/(extends | implements)/@type ! string(), ($seen, $new))"/>
+    </xsl:function>
+
+    <!-- Methods of the merged graph by owner(s) and name, via index. -->
+    <xsl:function name="jv:methods-named" as="element(method)*" cache="yes">
+        <xsl:param name="owners" as="xs:string*"/>
+        <xsl:param name="name" as="xs:string"/>
+        <xsl:sequence select="if (empty($jv:root)) then () else
+                (for $o in distinct-values($owners) return key('jv:method', concat($o, '#', $name), $jv:root)) | ()"/>
     </xsl:function>
 
     <!-- Highest priority catalog rule for a call on owner (or a supertype), name and arity. -->
-    <xsl:function name="jv:rule" as="element(rule)?">
+    <xsl:function name="jv:rule" as="element(rule)?" cache="yes">
         <xsl:param name="owner" as="xs:string"/>
         <xsl:param name="name" as="xs:string"/>
         <xsl:param name="arity" as="xs:integer"/>
@@ -37,14 +64,14 @@
         <xsl:sequence select="sort($matches, (), function($r) { - xs:integer(($r/@priority, 0)[1]) })[1]"/>
     </xsl:function>
 
-    <xsl:function name="jv:entry-rule" as="element(rule)?">
+    <xsl:function name="jv:entry-rule" as="element(rule)?" cache="yes">
         <xsl:param name="annotation" as="xs:string"/>
         <xsl:sequence select="sort($jv:catalog[@role = 'entry'][@annotation = $annotation], (),
                 function($r) { - xs:integer(($r/@priority, 0)[1]) })[1]"/>
     </xsl:function>
 
     <!-- Owner of a call; chained receivers take the return type of the resolved inner call. -->
-    <xsl:function name="jv:call-owner" as="xs:string">
+    <xsl:function name="jv:call-owner" as="xs:string" cache="yes">
         <xsl:param name="call" as="element(call)"/>
         <xsl:param name="methods" as="element(method)*"/>
         <xsl:choose>
@@ -57,7 +84,7 @@
                 <xsl:variable name="callee" select="if ($inner) then jv:callee($inner, $methods) else ()"/>
                 <xsl:variable name="rule" select="if ($inner and empty($callee) and $inner-owner ne '')
                         then jv:rule($inner-owner, string($inner/@name), count($inner/arguments/argument)) else ()"/>
-                <xsl:sequence select="if ($callee) then string($callee/@return-type)
+                <xsl:sequence select="if ($callee) then string($callee[1]/@return-type)
                         else if ($rule/@role = 'passthrough' and tokenize($rule/@from, ' ') = 'receiver'
                                  and tokenize($rule/@to, ' ') = 'return') then $inner-owner
                         else ''"/>
@@ -68,12 +95,23 @@
         </xsl:choose>
     </xsl:function>
 
-    <xsl:function name="jv:callee" as="element(method)?">
+    <!-- Concrete types implementing or extending a type, per the merged type facts. -->
+    <xsl:function name="jv:implementors" as="xs:string*">
+        <xsl:param name="name" as="xs:string"/>
+        <xsl:sequence select="if (map:contains($jv:implementor-map, $name)) then $jv:implementor-map($name) else ()"/>
+    </xsl:function>
+
+    <!--
+      Callees of a call: the unique method on the call owner (by arity, then exact parameter types);
+      otherwise class hierarchy analysis over implementors (@Primary narrows), then inherited methods.
+    -->
+    <xsl:function name="jv:callee" as="element(method)*" cache="yes">
         <xsl:param name="call" as="element(call)"/>
         <xsl:param name="methods" as="element(method)*"/>
         <xsl:variable name="owner" select="jv:call-owner($call, $methods)"/>
-        <xsl:variable name="candidates" select="$methods[@owner = $owner and @name = $call/@name]
-                [count(parameters/parameter) = count($call/arguments/argument)]" as="element(method)*"/>
+        <xsl:variable name="arity" select="count($call/arguments/argument)"/>
+        <xsl:variable name="candidates" select="jv:methods-named($owner, string($call/@name))
+                [count(parameters/parameter) = $arity]" as="element(method)*"/>
         <xsl:variable name="exact" as="element(method)*">
             <xsl:for-each select="$candidates">
                 <xsl:variable name="candidate" select="."/>
@@ -85,8 +123,22 @@
                 </xsl:if>
             </xsl:for-each>
         </xsl:variable>
-        <xsl:sequence select="if (count($candidates) = 1) then $candidates
-                else if (count($exact) = 1) then $exact else ()"/>
+        <xsl:choose>
+            <xsl:when test="count($candidates) = 1"><xsl:sequence select="$candidates"/></xsl:when>
+            <xsl:when test="count($exact) = 1"><xsl:sequence select="$exact"/></xsl:when>
+            <xsl:when test="exists($candidates) or $owner eq '' or empty($jv:types)"/>
+            <xsl:otherwise>
+                <xsl:variable name="implementors" select="jv:implementors($owner)"/>
+                <xsl:variable name="implementations" select="jv:methods-named($implementors, string($call/@name))
+                        [count(parameters/parameter) = $arity]"/>
+                <xsl:variable name="primary" select="$implementations[@owner = $jv:primary-types]"/>
+                <xsl:variable name="inherited" select="jv:methods-named(jv:supertypes($owner)[. ne $owner], string($call/@name))
+                        [count(parameters/parameter) = $arity]"/>
+                <xsl:sequence select="if (exists($primary)) then $primary
+                        else if (exists($implementations)) then $implementations
+                        else $inherited"/>
+            </xsl:otherwise>
+        </xsl:choose>
     </xsl:function>
 
     <!-- SQL analysis ======================================================= -->
@@ -112,7 +164,7 @@
         placeholders  column per positional placeholder ('' when unknown)
         routine       routine name for anonymous blocks and call escapes
     -->
-    <xsl:function name="jv:sql" as="map(*)">
+    <xsl:function name="jv:sql" as="map(*)" cache="yes">
         <xsl:param name="sql" as="xs:string"/>
         <xsl:variable name="s" select="normalize-space(replace(replace($sql, '--[^&#10;]*', ''), '/\*.*?\*/', '', 's'))"/>
         <xsl:variable name="ident" select="'([A-Za-z_][A-Za-z0-9_$#]*(\.[A-Za-z_][A-Za-z0-9_$#]*)*|&quot;[^&quot;]+&quot;(\.&quot;[^&quot;]+&quot;)*)'"/>
