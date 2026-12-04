@@ -205,6 +205,55 @@ unknown roles, malformed `method` patterns, and two rules matching the same call
 alternatives (`trim|strip`) and `args` is `*`, empty, or a list ending in `*`. Matching uses owner,
 name, and arity. Java direct flows carry `component` when one applies.
 
+Java observation (`2.observe`) records semantic facts used by later stages: a `types` section
+per file (kind, `extends`/`implements`, annotations with attribute values, record components,
+fields with constant `value`), method `return-type`/`static`/annotations, parameter annotations,
+call `receiver-call` for chained receivers, and argument `value` for compile-time constant
+strings (literals, text blocks, `+` concatenation, `static final` fields). Record accessors and
+Lombok `@Data`/`@Getter`/`@Setter`/`@Value` accessors are emitted as synthetic methods
+(`synthetic="record|lombok"`); explicit methods win. Constructors are not yet observed.
+`javaflow-merge` unions `types` from own and external observations.
+
+With a flow catalog, Java derivation (`3.direct-flow`) adds catalog-driven flows, each
+tagged with `catalog-rule`:
+
+| Rule role | Emitted flows |
+|-----------|---------------|
+| `entry` | `entry|<channel>|<label>` → method (`kind=call`) and → each parameter; HTTP labels are `VERB /class-path/method-path`; ref `urn:fd:entry:<sys>:<channel>:<label>` |
+| `passthrough` | `from` (receiver, args, `arg:N`) → `to` (return, receiver) |
+| `sql-carrier` | constant SQL (literal, text block, concatenation, `static final`, local initializer) is analyzed: INSERT/UPDATE bind arguments → `<schema>.<table>.<column>` (`precision=column`) plus column → table `contained-in` (`precision=coarse`); MERGE/DELETE/unmapped binds → table (`coarse`); SELECT tables → call result (`sql-read`); `begin x; end;`, `{call x}`, `call x` → `proc-call` to `urn:fd:routine:<sys>:<schema>:<name>` |
+| `proc-call` | constant routine name argument → `proc-call` |
+| `sink` / `source` | arguments → `java|<type>|sink`; `source|<rule>` → call result |
+| `ignore` | nothing |
+
+Resolved internal calls add method-level `invokes-method` call flows; record/Lombok accessors
+add `receiver-field` flows (receiver → accessed field). Chained calls resolve their owner from
+the inner call's return type. Unqualified SQL objects use the source set's first
+`sqlSchemaNames` entry. Non-constant SQL, unparsed SQL and external calls without a rule yield
+`<diagnostic code="dynamic-sql|dynamic-routine|unparsed-sql|unmodeled-call">` in the Java direct
+flow file. SQL direct flows carry `routine-ref` (enclosing procedure) when `systemId` is set, so
+Java `proc-call` targets meet the SQL statements of that routine.
+
+Calls on interfaces or abstract types resolve via class-hierarchy analysis (CHA): when the
+declared type has no method body, all implementors' methods become callees; an `@Primary`
+implementor narrows the set. Inherited supertype methods resolve too.
+
+After `mergeDirectFlows`, `computeLineageReachability` (asset `mergeDirectFlows.reachability`,
+`5.merge/xsl/lineage-reachability.xsl`) closes every `entry` flow over the merged graph
+(refs, else legacy ids; SQL statements also hang off their `routine-ref`) into
+`5.merge/lineage-reachability.xml`:
+
+```xml
+<lineage-reachability max-rounds="1000">
+  <entry key="urn:fd:entry:example:http:POST%20/customers" name="POST /customers" rounds="7">
+    <reaches key="urn:fd:table:example:dsa:raw_customer" kind="table"/>
+  </entry>
+</lineage-reachability>
+```
+
+`lineagePipeline.reachabilityMaxRounds` (default `1000`, must be ≥ 1) bounds the BFS per entry;
+exceeding it fails with `fd:closure-budget`.
+
 `syncLineageRepos` clones/updates configured repositories under `sourceRoot` before parse tasks. For existing checkouts, it fetches remotes, checks out configured `ref`, then runs fast-forward `git pull` from remote.
 
 When `ref.set(...)` is omitted, lineage repo `ref` is resolved with precedence:

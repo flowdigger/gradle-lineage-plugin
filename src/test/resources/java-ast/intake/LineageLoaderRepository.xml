@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ast source="LineageLoaderRepository.java" entryRule="compilationunit">
+  <r name="compilationunit">
+    <r name="packageDeclaration">
+      <t type="PACKAGE" line="1" column="0">
+package</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="8">
+name</t>
+        </r>
+        <t type="DOT" line="1" column="12">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="13">
+jurgenei</t>
+        </r>
+        <t type="DOT" line="1" column="21">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="22">
+example</t>
+        </r>
+        <t type="DOT" line="1" column="29">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="30">
+lineage</t>
+        </r>
+      </r>
+      <t type="SEMI" line="1" column="37">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="3" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="3" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="3" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="27">
+jdbc</t>
+        </r>
+        <t type="DOT" line="3" column="31">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="32">
+core</t>
+        </r>
+        <t type="DOT" line="3" column="36">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="37">
+JdbcTemplate</t>
+        </r>
+      </r>
+      <t type="SEMI" line="3" column="49">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="4" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="4" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="4" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="27">
+stereotype</t>
+        </r>
+        <t type="DOT" line="4" column="37">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="38">
+Repository</t>
+        </r>
+      </r>
+      <t type="SEMI" line="4" column="48">
+;</t>
+    </r>
+    <r name="typeDeclaration">
+      <r name="classOrInterfaceModifier">
+        <r name="annotation">
+          <t type="AT" line="6" column="0">
+@</t>
+          <r name="qualifiedName">
+            <r name="identifier">
+              <t type="IDENTIFIER" line="6" column="1">
+Repository</t>
+            </r>
+          </r>
+        </r>
+      </r>
+      <r name="classOrInterfaceModifier">
+        <t type="PUBLIC" line="7" column="0">
+public</t>
+      </r>
+      <r name="classDeclaration">
+        <t type="CLASS" line="7" column="7">
+class</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="13">
+LineageLoaderRepository</t>
+        </r>
+        <r name="classBody">
+          <t type="LBRACE" line="7" column="37">
+{</t>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="9" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="FINAL" line="9" column="12">
+final</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="classOrInterfaceType">
+                    <r name="classType">
+                      <r name="typeIdentifier">
+                        <t type="IDENTIFIER" line="9" column="18">
+JdbcTemplate</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="9" column="31">
+jdbcTemplate</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="9" column="43">
+;</t>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PUBLIC" line="11" column="4">
+public</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="constructorDeclaration">
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="11" column="11">
+LineageLoaderRepository</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="11" column="34">
+(</t>
+                  <r name="formalParameter">
+                    <r name="typeType">
+                      <r name="classOrInterfaceType">
+                        <r name="classType">
+                          <r name="typeIdentifier">
+                            <t type="IDENTIFIER" line="11" column="35">
+JdbcTemplate</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="11" column="48">
+jdbcTemplate</t>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="11" column="60">
+)</t>
+                </r>
+                <r name="block">
+                  <t type="LBRACE" line="11" column="62">
+{</t>
+                  <r name="blockStatement">
+                    <r name="statement">
+                      <r name="expression">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <t type="THIS" line="12" column="8">
+this</t>
+                            </r>
+                          </r>
+                          <t type="DOT" line="12" column="12">
+.</t>
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="12" column="13">
+jdbcTemplate</t>
+                          </r>
+                        </r>
+                        <t type="ASSIGN" line="12" column="26">
+=</t>
+                        <r name="expression">
+                          <r name="primary">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="12" column="28">
+jdbcTemplate</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="SEMI" line="12" column="40">
+;</t>
+                    </r>
+                  </r>
+                  <t type="RBRACE" line="13" column="4">
+}</t>
+                </r>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PUBLIC" line="15" column="4">
+public</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="methodDeclaration">
+                <r name="typeTypeOrVoid">
+                  <t type="VOID" line="15" column="11">
+void</t>
+                </r>
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="15" column="16">
+loadCustomerLineage</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="15" column="35">
+(</t>
+                  <t type="RPAREN" line="15" column="36">
+)</t>
+                </r>
+                <r name="methodBody">
+                  <r name="block">
+                    <t type="LBRACE" line="15" column="38">
+{</t>
+                    <r name="blockStatement">
+                      <r name="statement">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <r name="identifier">
+                                <t type="IDENTIFIER" line="16" column="8">
+jdbcTemplate</t>
+                              </r>
+                            </r>
+                          </r>
+                          <t type="DOT" line="16" column="20">
+.</t>
+                          <r name="methodCall">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="16" column="21">
+execute</t>
+                            </r>
+                            <r name="arguments">
+                              <t type="LPAREN" line="16" column="28">
+(</t>
+                              <r name="expressionList">
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="literal">
+                                      <t type="STRING_LITERAL" line="16" column="29">
+"begin load_customer_lineage; end;"</t>
+                                    </r>
+                                  </r>
+                                </r>
+                              </r>
+                              <t type="RPAREN" line="16" column="64">
+)</t>
+                            </r>
+                          </r>
+                        </r>
+                        <t type="SEMI" line="16" column="65">
+;</t>
+                      </r>
+                    </r>
+                    <t type="RBRACE" line="17" column="4">
+}</t>
+                  </r>
+                </r>
+              </r>
+            </r>
+          </r>
+          <t type="RBRACE" line="18" column="0">
+}</t>
+        </r>
+      </r>
+    </r>
+    <t type="EOF" line="19" column="0">
+&lt;EOF&gt;</t>
+  </r>
+</ast>

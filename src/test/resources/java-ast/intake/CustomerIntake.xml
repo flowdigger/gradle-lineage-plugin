@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ast source="CustomerIntake.java" entryRule="compilationunit">
+  <r name="compilationunit">
+    <r name="packageDeclaration">
+      <t type="PACKAGE" line="1" column="0">
+package</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="8">
+name</t>
+        </r>
+        <t type="DOT" line="1" column="12">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="13">
+jurgenei</t>
+        </r>
+        <t type="DOT" line="1" column="21">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="22">
+example</t>
+        </r>
+        <t type="DOT" line="1" column="29">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="30">
+lineage</t>
+        </r>
+        <t type="DOT" line="1" column="37">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="38">
+intake</t>
+        </r>
+      </r>
+      <t type="SEMI" line="1" column="44">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="3" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="7">
+com</t>
+        </r>
+        <t type="DOT" line="3" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="11">
+fasterxml</t>
+        </r>
+        <t type="DOT" line="3" column="20">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="21">
+jackson</t>
+        </r>
+        <t type="DOT" line="3" column="28">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="29">
+annotation</t>
+        </r>
+        <t type="DOT" line="3" column="39">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="40">
+JsonProperty</t>
+        </r>
+      </r>
+      <t type="SEMI" line="3" column="52">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="4" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="7">
+java</t>
+        </r>
+        <t type="DOT" line="4" column="11">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="12">
+math</t>
+        </r>
+        <t type="DOT" line="4" column="16">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="17">
+BigDecimal</t>
+        </r>
+      </r>
+      <t type="SEMI" line="4" column="27">
+;</t>
+    </r>
+    <r name="typeDeclaration">
+      <r name="classOrInterfaceModifier">
+        <t type="PUBLIC" line="7" column="0">
+public</t>
+      </r>
+      <r name="recordDeclaration">
+        <t type="RECORD" line="7" column="7">
+record</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="14">
+CustomerIntake</t>
+        </r>
+        <r name="recordHeader">
+          <t type="LPAREN" line="7" column="28">
+(</t>
+          <r name="recordComponentList">
+            <r name="recordComponent">
+              <r name="annotation">
+                <t type="AT" line="8" column="8">
+@</t>
+                <r name="qualifiedName">
+                  <r name="identifier">
+                    <t type="IDENTIFIER" line="8" column="9">
+JsonProperty</t>
+                  </r>
+                </r>
+                <r name="annotationFieldValues">
+                  <t type="LPAREN" line="8" column="21">
+(</t>
+                  <r name="annotationFieldValue">
+                    <r name="annotationValue">
+                      <r name="expression">
+                        <r name="primary">
+                          <r name="literal">
+                            <t type="STRING_LITERAL" line="8" column="22">
+"id"</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="8" column="26">
+)</t>
+                </r>
+              </r>
+              <r name="typeType">
+                <r name="classOrInterfaceType">
+                  <r name="classType">
+                    <r name="typeIdentifier">
+                      <t type="IDENTIFIER" line="8" column="28">
+String</t>
+                    </r>
+                  </r>
+                </r>
+              </r>
+              <r name="identifier">
+                <t type="IDENTIFIER" line="8" column="35">
+customerId</t>
+              </r>
+            </r>
+            <t type="COMMA" line="8" column="45">
+,</t>
+            <r name="recordComponent">
+              <r name="typeType">
+                <r name="classOrInterfaceType">
+                  <r name="classType">
+                    <r name="typeIdentifier">
+                      <t type="IDENTIFIER" line="9" column="8">
+String</t>
+                    </r>
+                  </r>
+                </r>
+              </r>
+              <r name="identifier">
+                <t type="IDENTIFIER" line="9" column="15">
+customerName</t>
+              </r>
+            </r>
+            <t type="COMMA" line="9" column="27">
+,</t>
+            <r name="recordComponent">
+              <r name="typeType">
+                <r name="classOrInterfaceType">
+                  <r name="classType">
+                    <r name="typeIdentifier">
+                      <t type="IDENTIFIER" line="10" column="8">
+String</t>
+                    </r>
+                  </r>
+                </r>
+              </r>
+              <r name="identifier">
+                <t type="IDENTIFIER" line="10" column="15">
+city</t>
+              </r>
+            </r>
+            <t type="COMMA" line="10" column="19">
+,</t>
+            <r name="recordComponent">
+              <r name="typeType">
+                <r name="classOrInterfaceType">
+                  <r name="classType">
+                    <r name="typeIdentifier">
+                      <t type="IDENTIFIER" line="11" column="8">
+BigDecimal</t>
+                    </r>
+                  </r>
+                </r>
+              </r>
+              <r name="identifier">
+                <t type="IDENTIFIER" line="11" column="19">
+annualRevenue</t>
+              </r>
+            </r>
+          </r>
+          <t type="RPAREN" line="11" column="32">
+)</t>
+        </r>
+        <r name="recordBody">
+          <t type="LBRACE" line="11" column="34">
+{</t>
+          <t type="RBRACE" line="12" column="0">
+}</t>
+        </r>
+      </r>
+    </r>
+    <t type="EOF" line="13" column="0">
+&lt;EOF&gt;</t>
+  </r>
+</ast>
