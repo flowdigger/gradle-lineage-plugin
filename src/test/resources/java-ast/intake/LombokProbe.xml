@@ -1,0 +1,383 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ast source="LombokProbe.java" entryRule="compilationunit">
+  <r name="compilationunit">
+    <r name="packageDeclaration">
+      <t type="PACKAGE" line="1" column="0">
+package</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="8">
+name</t>
+        </r>
+        <t type="DOT" line="1" column="12">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="13">
+jurgenei</t>
+        </r>
+        <t type="DOT" line="1" column="21">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="22">
+example</t>
+        </r>
+        <t type="DOT" line="1" column="29">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="30">
+lineage</t>
+        </r>
+        <t type="DOT" line="1" column="37">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="38">
+intake</t>
+        </r>
+      </r>
+      <t type="SEMI" line="1" column="44">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="3" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="7">
+lombok</t>
+        </r>
+        <t type="DOT" line="3" column="13">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="14">
+Data</t>
+        </r>
+      </r>
+      <t type="SEMI" line="3" column="18">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="4" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="7">
+lombok</t>
+        </r>
+        <t type="DOT" line="4" column="13">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="14">
+Getter</t>
+        </r>
+      </r>
+      <t type="SEMI" line="4" column="20">
+;</t>
+    </r>
+    <r name="typeDeclaration">
+      <r name="classOrInterfaceModifier">
+        <r name="annotation">
+          <t type="AT" line="6" column="0">
+@</t>
+          <r name="qualifiedName">
+            <r name="identifier">
+              <t type="IDENTIFIER" line="6" column="1">
+Data</t>
+            </r>
+          </r>
+        </r>
+      </r>
+      <r name="classDeclaration">
+        <t type="CLASS" line="7" column="0">
+class</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="6">
+LombokProbe</t>
+        </r>
+        <r name="classBody">
+          <t type="LBRACE" line="7" column="18">
+{</t>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="8" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="classOrInterfaceType">
+                    <r name="classType">
+                      <r name="typeIdentifier">
+                        <t type="IDENTIFIER" line="8" column="12">
+String</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="8" column="19">
+label</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="8" column="24">
+;</t>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="9" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="primitiveType">
+                    <t type="BOOLEAN" line="9" column="12">
+boolean</t>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="9" column="20">
+active</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="9" column="26">
+;</t>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="10" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="STATIC" line="10" column="12">
+static</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="FINAL" line="10" column="19">
+final</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="classOrInterfaceType">
+                    <r name="classType">
+                      <r name="typeIdentifier">
+                        <t type="IDENTIFIER" line="10" column="25">
+String</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="10" column="32">
+SQL</t>
+                      </r>
+                    </r>
+                    <t type="ASSIGN" line="10" column="36">
+=</t>
+                    <r name="variableInitializer">
+                      <r name="expression">
+                        <r name="expression">
+                          <r name="primary">
+                            <r name="literal">
+                              <t type="STRING_LITERAL" line="10" column="38">
+"insert into "</t>
+                            </r>
+                          </r>
+                        </r>
+                        <t type="ADD" line="10" column="53">
++</t>
+                        <r name="expression">
+                          <r name="primary">
+                            <r name="literal">
+                              <t type="STRING_LITERAL" line="10" column="55">
+"raw_customer (customer_id) values (?)"</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="10" column="94">
+;</t>
+              </r>
+            </r>
+          </r>
+          <t type="RBRACE" line="11" column="0">
+}</t>
+        </r>
+      </r>
+    </r>
+    <r name="typeDeclaration">
+      <r name="classDeclaration">
+        <t type="CLASS" line="13" column="0">
+class</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="13" column="6">
+LombokFieldProbe</t>
+        </r>
+        <r name="classBody">
+          <t type="LBRACE" line="13" column="23">
+{</t>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <r name="annotation">
+                  <t type="AT" line="14" column="4">
+@</t>
+                  <r name="qualifiedName">
+                    <r name="identifier">
+                      <t type="IDENTIFIER" line="14" column="5">
+Getter</t>
+                    </r>
+                  </r>
+                </r>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="15" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="FINAL" line="15" column="12">
+final</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="classOrInterfaceType">
+                    <r name="classType">
+                      <r name="typeIdentifier">
+                        <t type="IDENTIFIER" line="15" column="18">
+String</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="15" column="25">
+code</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="15" column="29">
+;</t>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="memberDeclaration">
+              <r name="constructorDeclaration">
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="17" column="4">
+LombokFieldProbe</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="17" column="20">
+(</t>
+                  <r name="formalParameter">
+                    <r name="typeType">
+                      <r name="classOrInterfaceType">
+                        <r name="classType">
+                          <r name="typeIdentifier">
+                            <t type="IDENTIFIER" line="17" column="21">
+String</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="17" column="28">
+code</t>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="17" column="32">
+)</t>
+                </r>
+                <r name="block">
+                  <t type="LBRACE" line="17" column="34">
+{</t>
+                  <r name="blockStatement">
+                    <r name="statement">
+                      <r name="expression">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <t type="THIS" line="18" column="8">
+this</t>
+                            </r>
+                          </r>
+                          <t type="DOT" line="18" column="12">
+.</t>
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="18" column="13">
+code</t>
+                          </r>
+                        </r>
+                        <t type="ASSIGN" line="18" column="18">
+=</t>
+                        <r name="expression">
+                          <r name="primary">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="18" column="20">
+code</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="SEMI" line="18" column="24">
+;</t>
+                    </r>
+                  </r>
+                  <t type="RBRACE" line="19" column="4">
+}</t>
+                </r>
+              </r>
+            </r>
+          </r>
+          <t type="RBRACE" line="20" column="0">
+}</t>
+        </r>
+      </r>
+    </r>
+    <t type="EOF" line="21" column="0">
+&lt;EOF&gt;</t>
+  </r>
+</ast>

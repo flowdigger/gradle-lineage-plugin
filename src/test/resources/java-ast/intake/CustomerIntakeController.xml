@@ -1,0 +1,621 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ast source="CustomerIntakeController.java" entryRule="compilationunit">
+  <r name="compilationunit">
+    <r name="packageDeclaration">
+      <t type="PACKAGE" line="1" column="0">
+package</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="8">
+name</t>
+        </r>
+        <t type="DOT" line="1" column="12">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="13">
+jurgenei</t>
+        </r>
+        <t type="DOT" line="1" column="21">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="22">
+example</t>
+        </r>
+        <t type="DOT" line="1" column="29">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="30">
+lineage</t>
+        </r>
+        <t type="DOT" line="1" column="37">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="38">
+intake</t>
+        </r>
+      </r>
+      <t type="SEMI" line="1" column="44">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="3" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="3" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="3" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="27">
+http</t>
+        </r>
+        <t type="DOT" line="3" column="31">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="32">
+HttpStatus</t>
+        </r>
+      </r>
+      <t type="SEMI" line="3" column="42">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="4" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="4" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="4" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="27">
+web</t>
+        </r>
+        <t type="DOT" line="4" column="30">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="31">
+bind</t>
+        </r>
+        <t type="DOT" line="4" column="35">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="36">
+annotation</t>
+        </r>
+        <t type="DOT" line="4" column="46">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="47">
+PostMapping</t>
+        </r>
+      </r>
+      <t type="SEMI" line="4" column="58">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="5" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="5" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="5" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="27">
+web</t>
+        </r>
+        <t type="DOT" line="5" column="30">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="31">
+bind</t>
+        </r>
+        <t type="DOT" line="5" column="35">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="36">
+annotation</t>
+        </r>
+        <t type="DOT" line="5" column="46">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="47">
+RequestBody</t>
+        </r>
+      </r>
+      <t type="SEMI" line="5" column="58">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="6" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="6" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="6" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="6" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="6" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="6" column="27">
+web</t>
+        </r>
+        <t type="DOT" line="6" column="30">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="6" column="31">
+bind</t>
+        </r>
+        <t type="DOT" line="6" column="35">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="6" column="36">
+annotation</t>
+        </r>
+        <t type="DOT" line="6" column="46">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="6" column="47">
+RequestMapping</t>
+        </r>
+      </r>
+      <t type="SEMI" line="6" column="61">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="7" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="7" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="7" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="27">
+web</t>
+        </r>
+        <t type="DOT" line="7" column="30">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="31">
+bind</t>
+        </r>
+        <t type="DOT" line="7" column="35">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="36">
+annotation</t>
+        </r>
+        <t type="DOT" line="7" column="46">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="47">
+ResponseStatus</t>
+        </r>
+      </r>
+      <t type="SEMI" line="7" column="61">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="8" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="8" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="8" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="8" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="8" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="8" column="27">
+web</t>
+        </r>
+        <t type="DOT" line="8" column="30">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="8" column="31">
+bind</t>
+        </r>
+        <t type="DOT" line="8" column="35">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="8" column="36">
+annotation</t>
+        </r>
+        <t type="DOT" line="8" column="46">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="8" column="47">
+RestController</t>
+        </r>
+      </r>
+      <t type="SEMI" line="8" column="61">
+;</t>
+    </r>
+    <r name="typeDeclaration">
+      <r name="classOrInterfaceModifier">
+        <r name="annotation">
+          <t type="AT" line="10" column="0">
+@</t>
+          <r name="qualifiedName">
+            <r name="identifier">
+              <t type="IDENTIFIER" line="10" column="1">
+RestController</t>
+            </r>
+          </r>
+        </r>
+      </r>
+      <r name="classOrInterfaceModifier">
+        <r name="annotation">
+          <t type="AT" line="11" column="0">
+@</t>
+          <r name="qualifiedName">
+            <r name="identifier">
+              <t type="IDENTIFIER" line="11" column="1">
+RequestMapping</t>
+            </r>
+          </r>
+          <r name="annotationFieldValues">
+            <t type="LPAREN" line="11" column="15">
+(</t>
+            <r name="annotationFieldValue">
+              <r name="annotationValue">
+                <r name="expression">
+                  <r name="primary">
+                    <r name="literal">
+                      <t type="STRING_LITERAL" line="11" column="16">
+"/customers"</t>
+                    </r>
+                  </r>
+                </r>
+              </r>
+            </r>
+            <t type="RPAREN" line="11" column="28">
+)</t>
+          </r>
+        </r>
+      </r>
+      <r name="classOrInterfaceModifier">
+        <t type="PUBLIC" line="12" column="0">
+public</t>
+      </r>
+      <r name="classDeclaration">
+        <t type="CLASS" line="12" column="7">
+class</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="12" column="13">
+CustomerIntakeController</t>
+        </r>
+        <r name="classBody">
+          <t type="LBRACE" line="12" column="38">
+{</t>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="14" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="FINAL" line="14" column="12">
+final</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="classOrInterfaceType">
+                    <r name="classType">
+                      <r name="typeIdentifier">
+                        <t type="IDENTIFIER" line="14" column="18">
+CustomerIntakeService</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="14" column="40">
+service</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="14" column="47">
+;</t>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PUBLIC" line="16" column="4">
+public</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="constructorDeclaration">
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="16" column="11">
+CustomerIntakeController</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="16" column="35">
+(</t>
+                  <r name="formalParameter">
+                    <r name="typeType">
+                      <r name="classOrInterfaceType">
+                        <r name="classType">
+                          <r name="typeIdentifier">
+                            <t type="IDENTIFIER" line="16" column="36">
+CustomerIntakeService</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="16" column="58">
+service</t>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="16" column="65">
+)</t>
+                </r>
+                <r name="block">
+                  <t type="LBRACE" line="16" column="67">
+{</t>
+                  <r name="blockStatement">
+                    <r name="statement">
+                      <r name="expression">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <t type="THIS" line="17" column="8">
+this</t>
+                            </r>
+                          </r>
+                          <t type="DOT" line="17" column="12">
+.</t>
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="17" column="13">
+service</t>
+                          </r>
+                        </r>
+                        <t type="ASSIGN" line="17" column="21">
+=</t>
+                        <r name="expression">
+                          <r name="primary">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="17" column="23">
+service</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="SEMI" line="17" column="30">
+;</t>
+                    </r>
+                  </r>
+                  <t type="RBRACE" line="18" column="4">
+}</t>
+                </r>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <r name="annotation">
+                  <t type="AT" line="20" column="4">
+@</t>
+                  <r name="qualifiedName">
+                    <r name="identifier">
+                      <t type="IDENTIFIER" line="20" column="5">
+PostMapping</t>
+                    </r>
+                  </r>
+                </r>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <r name="annotation">
+                  <t type="AT" line="21" column="4">
+@</t>
+                  <r name="qualifiedName">
+                    <r name="identifier">
+                      <t type="IDENTIFIER" line="21" column="5">
+ResponseStatus</t>
+                    </r>
+                  </r>
+                  <r name="annotationFieldValues">
+                    <t type="LPAREN" line="21" column="19">
+(</t>
+                    <r name="annotationFieldValue">
+                      <r name="annotationValue">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <r name="identifier">
+                                <t type="IDENTIFIER" line="21" column="20">
+HttpStatus</t>
+                              </r>
+                            </r>
+                          </r>
+                          <t type="DOT" line="21" column="30">
+.</t>
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="21" column="31">
+ACCEPTED</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <t type="RPAREN" line="21" column="39">
+)</t>
+                  </r>
+                </r>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PUBLIC" line="22" column="4">
+public</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="methodDeclaration">
+                <r name="typeTypeOrVoid">
+                  <t type="VOID" line="22" column="11">
+void</t>
+                </r>
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="22" column="16">
+submit</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="22" column="22">
+(</t>
+                  <r name="formalParameter">
+                    <r name="variableModifier">
+                      <r name="annotation">
+                        <t type="AT" line="22" column="23">
+@</t>
+                        <r name="qualifiedName">
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="22" column="24">
+RequestBody</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <r name="typeType">
+                      <r name="classOrInterfaceType">
+                        <r name="classType">
+                          <r name="typeIdentifier">
+                            <t type="IDENTIFIER" line="22" column="36">
+CustomerIntake</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="22" column="51">
+intake</t>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="22" column="57">
+)</t>
+                </r>
+                <r name="methodBody">
+                  <r name="block">
+                    <t type="LBRACE" line="22" column="59">
+{</t>
+                    <r name="blockStatement">
+                      <r name="statement">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <r name="identifier">
+                                <t type="IDENTIFIER" line="23" column="8">
+service</t>
+                              </r>
+                            </r>
+                          </r>
+                          <t type="DOT" line="23" column="15">
+.</t>
+                          <r name="methodCall">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="23" column="16">
+register</t>
+                            </r>
+                            <r name="arguments">
+                              <t type="LPAREN" line="23" column="24">
+(</t>
+                              <r name="expressionList">
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="23" column="25">
+intake</t>
+                                    </r>
+                                  </r>
+                                </r>
+                              </r>
+                              <t type="RPAREN" line="23" column="31">
+)</t>
+                            </r>
+                          </r>
+                        </r>
+                        <t type="SEMI" line="23" column="32">
+;</t>
+                      </r>
+                    </r>
+                    <t type="RBRACE" line="24" column="4">
+}</t>
+                  </r>
+                </r>
+              </r>
+            </r>
+          </r>
+          <t type="RBRACE" line="25" column="0">
+}</t>
+        </r>
+      </r>
+    </r>
+    <t type="EOF" line="26" column="0">
+&lt;EOF&gt;</t>
+  </r>
+</ast>

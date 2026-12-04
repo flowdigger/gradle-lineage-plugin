@@ -17,6 +17,11 @@ class LineageConfigResolver {
         def verifyVreOverride = project.findProperty('verifyVreJavaLineageCoverage')
         def verifyVreJavaLineageCoverage = parseBool(verifyVreOverride != null ? verifyVreOverride : ext.verifyVreJavaLineageCoverage)
         def schemaAliases = normalizeSchemaAliases(ext.schemaAliases)
+        def systemId = normalizeSystemId(ext.systemId)
+        def reachabilityMaxRounds = (ext.reachabilityMaxRounds ?: 1000) as Integer
+        if (reachabilityMaxRounds < 1) {
+            throw new GradleException("lineagePipeline.reachabilityMaxRounds must be positive, got ${reachabilityMaxRounds}.")
+        }
         def legacySchemaNames = canonicalSchemaNames(ext.schemaNames as List<?>, schemaAliases, false)
         def architectureModelFile = (ext.architectureModelFile ?: "${sourceRoot}/architecture/vortex-archimate-risk.xml").toString()
         def architectureProcessedFile = (ext.architectureProcessedFile ?: "${buildRoot}/6.stitch/architecture/${new File(architectureModelFile).name}").toString()
@@ -107,6 +112,22 @@ class LineageConfigResolver {
                         ? configuredSchemas
                         : (derivedSchemas ? derivedSchemas : legacySchemaNames)
                 def sqlSchemaNames = normalizeSchemaNames(effectiveSqlSchemas, false)
+                def catalogFiles = (profile.catalogs.get() ?: []).collect { catalog ->
+                    def file = project.file(catalog)
+                    if (!file.isFile()) {
+                        throw new GradleException("Profile '${profileName}' flow catalog does not exist: ${file}")
+                    }
+                    file.absolutePath
+                }
+                def component = sourceSet.component.get()?.toString()?.trim() ?: ''
+                def packageComponents = (sourceSet.packageComponents.get() ?: [:]).collectEntries { pkg, comp ->
+                    def packageName = pkg?.toString()?.trim()
+                    def componentName = comp?.toString()?.trim()
+                    if (!(packageName ==~ /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/) || !componentName) {
+                        throw new GradleException("sourceSet '${sourceSetName}' packageComponents entry '${pkg}' -> '${comp}' must map a Java package to a non-empty component.")
+                    }
+                    [(packageName): componentName]
+                }
 
                 [
                         name: sourceSetName,
@@ -119,6 +140,9 @@ class LineageConfigResolver {
                         sourceDirectoryRelative: sourceDirectoryRelative,
                         sourceDirectoryAbsolute: new File(repoDir, sourceDirectoryRelative).absolutePath,
                         sqlSchemaNames: sqlSchemaNames,
+                        catalogFiles: catalogFiles,
+                        component: component,
+                        packageComponents: packageComponents,
                         configuredSqlSchemas: configuredSchemas ?: legacySchemaNames,
                         schemaAliases: schemaAliases,
                         repoName: repoName,
@@ -166,6 +190,8 @@ class LineageConfigResolver {
                 buildRoot: buildRoot,
                 skipValidations: skipValidations,
                 verifyVreJavaLineageCoverage: verifyVreJavaLineageCoverage,
+                systemId: systemId,
+                reachabilityMaxRounds: reachabilityMaxRounds,
                 schemaNames: schemaNames,
                 schemaPat: "{${schemaNames.join(',')}}",
                 repos: repoConfigs,
@@ -185,6 +211,16 @@ class LineageConfigResolver {
                 uniformStages: ext.stages.items,
                 appSticherStylesheet: appSticherStylesheet
         ]
+    }
+
+    static String normalizeSystemId(Object value) {
+        if (value == null) return ''
+        def systemId = value.toString().trim()
+        if (systemId.isEmpty()) return ''
+        if (!(systemId ==~ /[a-z0-9]([a-z0-9-]*[a-z0-9])?/)) {
+            throw new GradleException("lineagePipeline.systemId '${systemId}' must be a lowercase slug of letters, digits and inner hyphens.")
+        }
+        systemId
     }
 
     static String resolveBuildRoot(Project project, LineagePipelineExtension ext) {

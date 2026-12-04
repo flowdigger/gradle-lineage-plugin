@@ -37,6 +37,62 @@ class LineageConfigResolverTest {
     }
 
     @Test
+    void "validates optional systemId slug"() {
+        def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+        def ext = baseExtension(tempDir)
+        ext.repos.repo {
+            uri.set('https://github.com/example/demo-lineage.git')
+            sourceSet('sql') {
+                parserPlugin.set('plsql')
+                sourceDirectory.set('sql')
+                includes.set(['**/*.sql'])
+            }
+        }
+        assertEquals('', LineageConfigResolver.resolve(project, ext).systemId)
+        ext.systemId = ' orders-db '
+        assertEquals('orders-db', LineageConfigResolver.resolve(project, ext).systemId)
+        ['Orders', 'orders_db', '-orders', 'orders-', 'a:b'].each { invalid ->
+            ext.systemId = invalid
+            assertTrue(assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+                    .message.contains('lineagePipeline.systemId'))
+        }
+    }
+
+    @Test
+    void "resolves java profile catalogs and source set components"() {
+        def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
+        def catalog = new File(tempDir, 'flow-catalog.xml')
+        catalog.text = '<flow-catalog/>'
+        def ext = baseExtension(tempDir)
+        ext.profiles.profile('java') {
+            catalogs.from(catalog)
+        }
+        ext.repos.repo {
+            uri.set('https://github.com/example/demo-lineage.git')
+            sourceSet('app') {
+                parserPlugin.set('org.flowdigger.antlr.java')
+                profile.set('java')
+                sourceDirectory.set('src')
+                includes.set(['**/*.java'])
+                component.set('app-api')
+                packageComponents.set(['demo.batch': 'app-batch'])
+            }
+        }
+        def sourceSet = LineageConfigResolver.resolve(project, ext).javaSourceSets[0]
+        assertEquals([catalog.absolutePath], sourceSet.catalogFiles)
+        assertEquals('app-api', sourceSet.component)
+        assertEquals(['demo.batch': 'app-batch'], sourceSet.packageComponents)
+
+        ext.profiles.items.java.catalogs.set([new File(tempDir, 'missing.xml')])
+        assertTrue(assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+                .message.contains('flow catalog does not exist'))
+        ext.profiles.items.java.catalogs.set([])
+        ext.repos.items[0].sourceSets[0].packageComponents.set(['demo..x': 'c'])
+        assertTrue(assertThrows(GradleException) { LineageConfigResolver.resolve(project, ext) }
+                .message.contains('packageComponents'))
+    }
+
+    @Test
     void "rejects conflicting and chained schema aliases"() {
         def project = ProjectBuilder.builder().withProjectDir(tempDir).build()
         def ext = baseExtension(tempDir)

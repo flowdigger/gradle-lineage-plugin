@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ast source="RawCustomerRepository.java" entryRule="compilationunit">
+  <r name="compilationunit">
+    <r name="packageDeclaration">
+      <t type="PACKAGE" line="1" column="0">
+package</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="8">
+name</t>
+        </r>
+        <t type="DOT" line="1" column="12">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="13">
+jurgenei</t>
+        </r>
+        <t type="DOT" line="1" column="21">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="22">
+example</t>
+        </r>
+        <t type="DOT" line="1" column="29">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="30">
+lineage</t>
+        </r>
+        <t type="DOT" line="1" column="37">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="38">
+intake</t>
+        </r>
+      </r>
+      <t type="SEMI" line="1" column="44">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="3" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="7">
+java</t>
+        </r>
+        <t type="DOT" line="3" column="11">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="12">
+math</t>
+        </r>
+        <t type="DOT" line="3" column="16">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="17">
+BigDecimal</t>
+        </r>
+      </r>
+      <t type="SEMI" line="3" column="27">
+;</t>
+    </r>
+    <r name="typeDeclaration">
+      <r name="classOrInterfaceModifier">
+        <t type="PUBLIC" line="5" column="0">
+public</t>
+      </r>
+      <r name="interfaceDeclaration">
+        <t type="INTERFACE" line="5" column="7">
+interface</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="17">
+RawCustomerRepository</t>
+        </r>
+        <r name="interfaceBody">
+          <t type="LBRACE" line="5" column="39">
+{</t>
+          <r name="interfaceBodyDeclaration">
+            <r name="interfaceMemberDeclaration">
+              <r name="interfaceMethodDeclaration">
+                <r name="interfaceCommonBodyDeclaration">
+                  <r name="typeTypeOrVoid">
+                    <t type="VOID" line="7" column="4">
+void</t>
+                  </r>
+                  <r name="identifier">
+                    <t type="IDENTIFIER" line="7" column="9">
+insert</t>
+                  </r>
+                  <r name="formalParameters">
+                    <t type="LPAREN" line="7" column="15">
+(</t>
+                    <r name="formalParameter">
+                      <r name="typeType">
+                        <r name="classOrInterfaceType">
+                          <r name="classType">
+                            <r name="typeIdentifier">
+                              <t type="IDENTIFIER" line="7" column="16">
+String</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <r name="variableDeclaratorId">
+                        <r name="identifier">
+                          <t type="IDENTIFIER" line="7" column="23">
+customerId</t>
+                        </r>
+                      </r>
+                    </r>
+                    <t type="COMMA" line="7" column="33">
+,</t>
+                    <r name="formalParameterList">
+                      <r name="formalParameter">
+                        <r name="typeType">
+                          <r name="classOrInterfaceType">
+                            <r name="classType">
+                              <r name="typeIdentifier">
+                                <t type="IDENTIFIER" line="7" column="35">
+String</t>
+                              </r>
+                            </r>
+                          </r>
+                        </r>
+                        <r name="variableDeclaratorId">
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="7" column="42">
+customerName</t>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="COMMA" line="7" column="54">
+,</t>
+                      <r name="formalParameter">
+                        <r name="typeType">
+                          <r name="classOrInterfaceType">
+                            <r name="classType">
+                              <r name="typeIdentifier">
+                                <t type="IDENTIFIER" line="7" column="56">
+String</t>
+                              </r>
+                            </r>
+                          </r>
+                        </r>
+                        <r name="variableDeclaratorId">
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="7" column="63">
+city</t>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="COMMA" line="7" column="67">
+,</t>
+                      <r name="formalParameter">
+                        <r name="typeType">
+                          <r name="classOrInterfaceType">
+                            <r name="classType">
+                              <r name="typeIdentifier">
+                                <t type="IDENTIFIER" line="7" column="69">
+BigDecimal</t>
+                              </r>
+                            </r>
+                          </r>
+                        </r>
+                        <r name="variableDeclaratorId">
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="7" column="80">
+annualRevenue</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <t type="RPAREN" line="7" column="93">
+)</t>
+                  </r>
+                  <r name="methodBody">
+                    <t type="SEMI" line="7" column="94">
+;</t>
+                  </r>
+                </r>
+              </r>
+            </r>
+          </r>
+          <t type="RBRACE" line="8" column="0">
+}</t>
+        </r>
+      </r>
+    </r>
+    <t type="EOF" line="9" column="0">
+&lt;EOF&gt;</t>
+  </r>
+</ast>

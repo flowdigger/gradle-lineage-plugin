@@ -69,10 +69,27 @@
                 else if ($flow/@language = 'java' and $java-fqn ne '') then $java-fqn else $name"/>
     </xsl:function>
 
+    <!-- Typed refs (ADR-0014) are the join key when present; otherwise the legacy endpoint is used. -->
+    <xsl:function name="f:join-key" as="xs:string">
+        <xsl:param name="flow" as="element(direct-flow)"/>
+        <xsl:param name="side" as="xs:string"/>
+        <xsl:variable name="ref" select="normalize-space(string($flow/@*[local-name() = concat($side, '-ref')]))"/>
+        <xsl:sequence select="if ($ref ne '') then $ref else f:flow-endpoint($flow, $side)"/>
+    </xsl:function>
+
+    <xsl:function name="f:ref-join" as="xs:boolean">
+        <xsl:param name="left" as="element(direct-flow)"/>
+        <xsl:param name="right" as="element(direct-flow)"/>
+        <xsl:sequence select="normalize-space($left/@target-ref) ne '' and normalize-space($right/@source-ref) ne ''"/>
+    </xsl:function>
+
     <xsl:function name="f:can-stitch" as="xs:boolean">
         <xsl:param name="left" as="element(direct-flow)"/>
         <xsl:param name="right" as="element(direct-flow)"/>
-        <xsl:sequence select="if ($left/@language = 'sql' or $right/@language = 'sql')
+        <!-- Ref joins may cross languages but never mix relation kinds; dataflow never composes with call edges. -->
+        <xsl:sequence select="if (f:ref-join($left, $right))
+                then string($left/@kind) = string($right/@kind) and string($left/@kind) = ('dataflow', 'call')
+                else if ($left/@language = 'sql' or $right/@language = 'sql')
                 then $left/@language = 'sql' and $right/@language = 'sql'
                      and f:norm($left/@schema) ne '' and f:norm($left/@schema) = f:norm($right/@schema)
                 else true()"/>
@@ -98,7 +115,7 @@
         <xsl:variable name="flows-by-source" as="map(xs:string, element(direct-flow)*)">
             <xsl:map>
                 <xsl:for-each-group select="$sorted-direct-flows[normalize-space(@source) ne '']"
-                                    group-by="f:flow-endpoint(., 'source')">
+                                    group-by="f:join-key(., 'source')">
                     <xsl:map-entry key="current-grouping-key()" select="current-group()"/>
                 </xsl:for-each-group>
             </xsl:map>
@@ -170,6 +187,7 @@
                                    target-fqn-candidates="{f:join-fqn-candidates($target-name, $target-schemas)}"
                                    operation="{@operation}"
                                    resolution-status="{@resolution-status}">
+                        <xsl:copy-of select="@kind | @source-ref | @target-ref"/>
                         <xsl:copy-of select="evidence"/>
                     </stitched-flow>
                 </xsl:for-each>
@@ -195,7 +213,7 @@
             <stitch-links>
                 <xsl:for-each select="$sorted-direct-flows">
                     <xsl:variable name="left" select="."/>
-                    <xsl:variable name="target" select="f:flow-endpoint($left, 'target')"/>
+                    <xsl:variable name="target" select="f:join-key($left, 'target')"/>
                     <xsl:variable name="matches" as="element(direct-flow)*"
                                   select="if ($target ne '' and map:contains($flows-by-source, $target))
                                           then $flows-by-source($target)[f:can-stitch($left, .)]
@@ -203,7 +221,8 @@
                     <xsl:for-each select="$matches">
                         <stitch-link from-direct-flow-id="{$left/@id}"
                                      to-direct-flow-id="{@id}"
-                                     evidence-kind="fqn-or-schema-exact-match"
+                                     evidence-kind="{if (f:ref-join($left, .)) then concat('typed-ref-', @kind)
+                                                     else 'fqn-or-schema-exact-match'}"
                                      evidence-value="{$target}"/>
                     </xsl:for-each>
                 </xsl:for-each>
