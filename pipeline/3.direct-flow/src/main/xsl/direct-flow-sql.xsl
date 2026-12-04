@@ -57,6 +57,10 @@
                                     <xsl:with-param name="target" select="$target"/>
                                     <xsl:with-param name="target-kind" select="'table'"/>
                                 </xsl:call-template>
+                                <xsl:variable name="routine-ref" select="fd:sql-ref('routine', $schema, $procedure)"/>
+                                <xsl:if test="exists($routine-ref)">
+                                    <xsl:attribute name="routine-ref" select="$routine-ref"/>
+                                </xsl:if>
                                 <evidence ref="{concat($artifact, '#', $procedure, '|', $operation,
                                         '|', $source, '|', $target, if ($line ne '') then concat('|L', $line) else '')}"/>
                             </direct-flow>

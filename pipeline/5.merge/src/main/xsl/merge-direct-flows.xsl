@@ -29,7 +29,8 @@
                              derivation-rule="{$sample/@derivation-rule}"
                              resolution-status="{$sample/@resolution-status}"
                              occurrences="{count(current-group())}">
-                    <xsl:copy-of select="$sample/@*[name() = ('language','artifact','procedure','schema','source-fqn','target-fqn','kind')]"/>
+                    <xsl:copy-of select="$sample/@*[name() = ('language','artifact','procedure','schema','source-fqn','target-fqn','kind',
+                                                                   'component','precision','catalog-rule','routine-ref')]"/>
                     <xsl:for-each select="$sample/(@source-ref | @target-ref)">
                         <xsl:attribute name="{name()}" select="m:ref(string(.))"/>
                     </xsl:for-each>

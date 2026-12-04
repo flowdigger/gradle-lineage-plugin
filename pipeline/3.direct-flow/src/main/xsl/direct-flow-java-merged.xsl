@@ -136,6 +136,9 @@
                                  resolution-status="{if (starts-with($targetFqn, '__unresolved__.')) then 'UNRESOLVED'
                                                      else if (@resolution-status = ('PROVEN', 'APPROXIMATE', 'UNRESOLVED'))
                                                      then @resolution-status else 'APPROXIMATE'}">
+                        <xsl:if test="jv:component($sourceFqn) ne ''">
+                            <xsl:attribute name="component" select="jv:component($sourceFqn)"/>
+                        </xsl:if>
                         <xsl:if test="$fd:system-id ne ''">
                             <xsl:attribute name="kind" select="'call'"/>
                             <xsl:variable name="source-ref" select="fd:java-class-ref($sourceFqn)"/>

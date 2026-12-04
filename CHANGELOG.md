@@ -16,6 +16,18 @@ reconstructed from repository history and release metadata.
 - Add optional `lineagePipeline.systemId` and typed stitching references
   (`kind`, `source-ref`, `target-ref`) on SQL and Java direct flows; stitch on
   equal refs across languages, with view promotion in merge and Schematron checks.
+- Add Java flow catalogs: built-in catalog, profile `catalogs`, validated merge task
+  `mergeJavaFlowCatalog<SourceSet>`, and source-set `component`/`packageComponents`
+  emitted as `component` on Java direct flows.
+- Observe Java semantic facts: types (records, interfaces, enums, supertypes, annotations,
+  constant fields), method return types and annotations, chained receivers, constant
+  argument values, and synthetic record/Lombok accessors.
+- Derive catalog-driven Java flows: entries, passthroughs, SQL carriers with a lightweight
+  DML analyzer (column-level binds, routine calls), sinks, method invocations, record field
+  access and diagnostics; add `routine-ref` on SQL direct flows.
+- Resolve Java interface calls via class-hierarchy analysis (`@Primary` narrowing) and
+  compute per-entry reachability closure `5.merge/lineage-reachability.xml`
+  (`computeLineageReachability`, bounded by `reachabilityMaxRounds`).
 - Accept short parser plugin names (`java`, `plsql`, `tsql`) as shorthand for
   their full plugin IDs.
 
