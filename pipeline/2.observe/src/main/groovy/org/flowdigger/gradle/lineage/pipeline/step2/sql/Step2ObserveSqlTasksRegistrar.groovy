@@ -23,9 +23,11 @@ class Step2ObserveSqlTasksRegistrar {
                     ctx.setFileProperty(t, 'stylesheet', ctx.sourceAsset(sourceSet, 'extractLineageObservations', 'observe', defaultStylesheet))
                     t.source(inputs)
                     t.outputExtension.set('.xir')
-                    t.outputFormat.set('beautified')
+                    t.outputFormat.convention('beautified')
                     ctx.setFileProperty(t, 'outputDir', outputDirectory)
                     ctx.configureSourceTask(t, sourceSet, 'extractLineageObservations', parseTask)
+                    ctx.configureXirOutput(t, ctx.sourceStage(sourceSet, 'extractLineageObservations'), null,
+                            ctx.builtInSourceTransforms(sourceSet), 'custom SQL transforms have no proven whitespace policy')
                 }
                 task = ctx.manageBatchOutputs(task, inputs, outputDirectory, '.xir',
                         parseTask, ctx.sourceStage(sourceSet, 'extractLineageObservations').dependencies)
@@ -42,7 +44,7 @@ class Step2ObserveSqlTasksRegistrar {
                 t.source(normalizedInputs)
                 ctx.setFileProperty(t, 'outputDir', normalizedDirectory)
                 t.outputExtension.set('.xir')
-                t.outputFormat.set('beautified')
+                t.outputFormat.convention('beautified')
                 t.param('schema-names', (sourceSet.configuredSqlSchemas as List).join('|'))
                 t.param('schema-aliases', JsonOutput.toJson(sourceSet.schemaAliases))
                 t.param('source-key', key)
@@ -51,6 +53,8 @@ class Step2ObserveSqlTasksRegistrar {
                     uri.endsWith('/') ? uri : uri + '/'
                 })
                 ctx.configureSourceSubtask(t, sourceSet, 'extractLineageObservations', 'normalizeDomain')
+                ctx.configureXirOutput(t, ctx.sourceStage(sourceSet, 'extractLineageObservations'), 'normalizeDomain',
+                        ctx.builtInSourceTransforms(sourceSet), 'custom SQL transforms have no proven whitespace policy')
             }
             normalizedTask = ctx.manageBatchOutputs(normalizedTask, normalizedInputs, normalizedDirectory, '.xir',
                     rawTask, ctx.sourceStage(sourceSet, 'extractLineageObservations').dependencies)
@@ -105,14 +109,18 @@ class Step2ObserveSqlTasksRegistrar {
                 t.source(inputs)
                 ctx.setFileProperty(t, 'outputDir', outputDirectory)
                 t.outputExtension.set('.xir')
-                t.outputFormat.set('beautified')
+                t.outputFormat.convention('beautified')
                 t.param('selection-uri', selection.toURI().toString())
                 t.param('source-key', key)
+                t.param('strip-observation-indentation', ctx.builtInSourceTransforms(entry.sourceSet).toString())
                 t.params.put('source-root-uri', ctx.fileProvider(entry.directory).map { File dir ->
                     def uri = dir.toURI().toString()
                     uri.endsWith('/') ? uri : uri + '/'
                 })
                 t.inputs.file(selection)
+                ctx.configureSourceSubtask(t, entry.sourceSet, 'extractLineageObservations', 'filterDefinitions')
+                ctx.configureXirOutput(t, ctx.sourceStage(entry.sourceSet, 'extractLineageObservations'), 'filterDefinitions',
+                        ctx.builtInSourceTransforms(entry.sourceSet), 'custom SQL transforms have no proven whitespace policy')
             }
             filtered = ctx.manageBatchOutputs(filtered, inputs, outputDirectory, '.xir', select)
             entry.sourceSet.stageOutputs.extractLineageObservations = outputDirectory

@@ -95,6 +95,37 @@ class SqlDefinitionSelectionTest {
         assertTrue(warnings.any { it.contains('missing signature') && it.contains('ignoring a/one.xml#1') })
     }
 
+    @Test
+    void "strips only opted in container indentation and preserves leaf whitespace"() {
+        def root = new File(tempDir, 'observations')
+        write(root, 'a/one.xml', '''
+<lineage schema="alpha">
+  <procedure name="p">
+    <label xml:space="preserve"> before <b/> after </label>
+    <leaf xml:space="preserve"> </leaf>
+  </procedure>
+</lineage>''')
+        def selection = select(root)
+        ['false', 'true'].each { strip ->
+            def transform = new TransformerFactoryImpl().newTransformer(new StreamSource(
+                    new File('pipeline/2.observe/src/main/xsl/sql/filter-definitions.xsl')))
+            transform.setParameter('selection-uri', selection.toURI().toString())
+            transform.setParameter('source-key', 'a')
+            transform.setParameter('source-root-uri', new File(root, 'a').toURI().toString())
+            transform.setParameter('strip-observation-indentation', strip)
+            transform.setOutputProperty('indent', 'no')
+            def result = new StringWriter()
+            transform.transform(new StreamSource(new File(root, 'a/one.xml')), new StreamResult(result))
+            def document = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(
+                    new ByteArrayInputStream(result.toString().getBytes('UTF-8')))
+            def xpath = javax.xml.xpath.XPathFactory.newInstance().newXPath()
+            assertEquals(strip == 'true' ? '0' : '2', xpath.evaluate('count(/lineage/text())', document))
+            assertEquals(strip == 'true' ? '0' : '3', xpath.evaluate('count(/lineage/procedure/text())', document))
+            assertEquals(' before  after ', xpath.evaluate('string(//label)', document))
+            assertEquals(' ', xpath.evaluate('string(//leaf)', document))
+        }
+    }
+
     private File select(File root) {
         def selection = new File(tempDir, 'selection.xml')
         def transform = new TransformerFactoryImpl().newTransformer(new StreamSource(

@@ -20,7 +20,7 @@ class LineageStageContracts {
             publishLineage            : []
     ]
     private static final Map<String, List<String>> SOURCE_TARGETS = [
-            extractLineageObservations: ['normalizeDomain'],
+            extractLineageObservations: ['normalizeDomain', 'filterDefinitions'],
             deriveDirectFlows         : ['mergeJava'],
             validateDirectFlows        : ['collect'],
             mergeDirectFlows          : ['collect']
@@ -57,9 +57,16 @@ class LineageStageContracts {
             }
             validateAssets(stage, allowed, "sourceSet '${sourceName}'")
             def targets = new ArrayList<String>(SOURCE_TARGETS[name] ?: [])
-            if (!(strategy in ['plsql', 'tsql'])) targets.remove('normalizeDomain')
+            if (!(strategy in ['plsql', 'tsql'])) targets.removeAll(['normalizeDomain', 'filterDefinitions'])
             if (strategy != 'java') targets.remove('mergeJava')
             validateParameterTargets(stage, targets, "sourceSet '${sourceName}'")
+            validateTaskProperties(stage, targets, "sourceSet '${sourceName}'")
+            if (!(name in ['parseLineageSources', 'extractLineageObservations']) && !stage.taskProperties.isEmpty()) {
+                throw new GradleException("Stage '${name}' on '${sourceName}' does not produce configurable XIR.")
+            }
+            if (strategy in ['config', 'custom'] && !stage.taskProperties.isEmpty()) {
+                throw new GradleException("Stage '${name}' on '${sourceName}' does not support taskProperty for strategy '${strategy}'.")
+            }
             if (name == 'parseLineageSources') {
                 def reserved = stage.parameters.keySet().intersect(['sourceDirectory', 'destinationDirectory', 'destinationDir'])
                 if (!reserved.isEmpty()) {
@@ -74,9 +81,14 @@ class LineageStageContracts {
                 def remainingAssets = strategy in ['plsql', 'tsql'] && name == 'extractLineageObservations' ?
                         usedAssets - ['normalizeDomain'] : usedAssets
                 def remainingParameters = stage.parameters.keySet().findAll {
-                    !(strategy in ['plsql', 'tsql'] && name == 'extractLineageObservations' && it.startsWith('normalizeDomain::'))
+                    !(strategy in ['plsql', 'tsql'] && name == 'extractLineageObservations' &&
+                            (it.startsWith('normalizeDomain::') || it.startsWith('filterDefinitions::')))
                 }
-                if (!remainingAssets.isEmpty() || !remainingParameters.isEmpty() || stage.transform.get() != null) {
+                def remainingProperties = stage.taskProperties.keySet().findAll {
+                    !(strategy in ['plsql', 'tsql'] && name == 'extractLineageObservations' &&
+                            (it.startsWith('normalizeDomain::') || it.startsWith('filterDefinitions::')))
+                }
+                if (!remainingAssets.isEmpty() || !remainingParameters.isEmpty() || !remainingProperties.isEmpty() || stage.transform.get() != null) {
                     throw new GradleException("Stage '${name}' on sourceSet '${sourceName}' cannot combine replacement with unused assets, parameters, or transform.")
                 }
             }
@@ -87,6 +99,13 @@ class LineageStageContracts {
         stages.each { name, stage ->
             validateAssets(stage, UNIFORM_ASSETS[name] ?: [], 'uniform pipeline')
             validateParameterTargets(stage, UNIFORM_TARGETS[name] ?: [], 'uniform pipeline')
+            validateTaskProperties(stage, name == 'stitchLineage' ? ['postProcessApps'] : [], 'uniform pipeline')
+            if (name != 'stitchLineage' && !stage.taskProperties.isEmpty()) {
+                throw new GradleException("Uniform stage '${name}' does not support taskProperty.")
+            }
+            if (name == 'stitchLineage' && stage.taskProperties.containsKey('outputFormat')) {
+                throw new GradleException("Uniform stage '${name}' requires taskProperty 'postProcessApps::outputFormat'.")
+            }
             if (stage.transform.get() != null) {
                 throw new GradleException("Uniform stage '${name}' does not support transform.")
             }
@@ -95,9 +114,29 @@ class LineageStageContracts {
                             stage.outputFile.get() != null || stage.outputDirectory.get() != null)) {
                 throw new GradleException("Uniform aggregate '${name}' supports asset overrides only; configure tasks and outputs on source-set stages.")
             }
-            if (stage.replacementTask != null && (!stage.assets.isEmpty() || !stage.parameters.isEmpty())) {
+            if (stage.replacementTask != null && (!stage.assets.isEmpty() || !stage.parameters.isEmpty() || !stage.taskProperties.isEmpty())) {
                 throw new GradleException("Uniform stage '${name}' cannot combine replacement with unused assets or parameters.")
             }
+        }
+    }
+
+    static String outputFormat(Object value, String scope) {
+        def resolved = value instanceof org.gradle.api.provider.Provider ? value.getOrNull() : value
+        def format = resolved?.toString()?.trim()?.toLowerCase(Locale.ROOT)
+        if (!(format in ['compact', 'beautified'])) {
+            throw new GradleException("${scope} must be 'compact' or 'beautified', got: ${resolved}")
+        }
+        format
+    }
+
+    private static void validateTaskProperties(LineageStage stage, List<String> targets, String scope) {
+        stage.effectiveTaskProperties().each { key, value ->
+            def pieces = key.split('::', -1)
+            if (!(pieces.size() == 1 && key == 'outputFormat') &&
+                    !(pieces.size() == 2 && pieces[0] in targets && pieces[1] == 'outputFormat')) {
+                throw new GradleException("Unknown task property '${key}' for stage '${stage.name}' in ${scope}.")
+            }
+            outputFormat(value, "Task property '${key}' in ${scope}")
         }
     }
 
@@ -118,7 +157,7 @@ class LineageStageContracts {
     }
 
     private static boolean configured(LineageStage stage) {
-        stage.replacementTask != null || !stage.assets.isEmpty() || !stage.parameters.isEmpty() ||
+        stage.replacementTask != null || !stage.assets.isEmpty() || !stage.parameters.isEmpty() || !stage.taskProperties.isEmpty() ||
                 !stage.dependencies.isEmpty() || stage.outputFile.get() != null ||
                 stage.outputDirectory.get() != null || stage.transform.get() != null
     }

@@ -843,9 +843,14 @@ new File(buildSrcDir, 'src/main/groovy/org/flowdigger/gradle/antlr/Tasks.groovy'
 package org.flowdigger.gradle.antlr
 
 import org.flowdigger.stub.DynamicStubTask
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Internal
 
-class XmlAstJavaGradleTask extends DynamicStubTask { }
-class XmlAstPlsqlGradleTask extends DynamicStubTask { }
+abstract class StubAstTask extends DynamicStubTask {
+    @Internal abstract Property<String> getTargetExtension()
+}
+abstract class XmlAstJavaGradleTask extends StubAstTask { }
+abstract class XmlAstPlsqlGradleTask extends StubAstTask { }
 '''.stripIndent()
     }
 }

@@ -127,13 +127,13 @@ class LineagePipelineContext {
         task.inputs.files(project.files(fileProvider(directory)).asFileTree.matching { include pattern })
     }
 
-    void configureParserOutputCleanup(Object producer, Object inputs, Object outputDirectory, String extension) {
+    void configureParserOutputCleanup(Object producer, Object inputs, Object outputDirectory, Object extension) {
         def parserInputs = project.files(inputs).asFileTree
         def parserOutput = fileProvider(outputDirectory)
         producer.configure { parser ->
             parser.doFirst { current ->
                 ManagedLineageOutputsTask.clearParserOutputs(parserInputs, parserOutput.get(),
-                        extension, current.force.get())
+                        extension instanceof Provider ? extension.get().toString() : extension.toString(), current.force.get())
             }
         }
     }
@@ -212,6 +212,53 @@ class LineagePipelineContext {
 
     void configureUniformSubtask(Task task, String stageName, String target, Object... upstream) {
         configureStageTask(task, cfg.uniformStages[stageName] as LineageStage, target, false, upstream)
+    }
+
+    void configureXirOutput(Task task, LineageStage stage, String target, boolean safe, String reason) {
+        def properties = stage?.effectiveTaskProperties() ?: [:]
+        def value = properties.containsKey("${target}::outputFormat".toString()) ?
+                properties["${target}::outputFormat".toString()] : properties.outputFormat
+        def requested = value instanceof Provider ? value.map {
+            LineageStageContracts.outputFormat(it, 'XIR outputFormat')
+        } : value != null ? project.providers.provider {
+            LineageStageContracts.outputFormat(value, 'XIR outputFormat')
+        } : ext.defaults.xirOutputFormat.map {
+            LineageStageContracts.outputFormat(it, 'defaults.xirOutputFormat')
+        }
+        if (!task.hasProperty('outputFormat')) {
+            if (requested.present) {
+                throw new GradleException("Task '${task.path}' requires a companion plugin with XIR outputFormat support (1.1.2).")
+            }
+            return
+        }
+        def extension = task.hasProperty('targetExtension') ? task.targetExtension : task.outputExtension
+        def existing = task.outputFormat.getOrElse('compact').toString()
+        def explicitFormat = value != null
+        def effective = extension.map { suffix ->
+            if (!suffix.toString().equalsIgnoreCase('.xir')) {
+                return explicitFormat ? requested.getOrElse(existing) : existing
+            }
+            if (!requested.present) return existing
+            safe ? requested.getOrElse(existing) : 'compact'
+        }
+        task.outputFormat.convention(effective)
+        if (task.hasProperty('xirStructuralIndentation')) {
+            task.xirStructuralIndentation.convention(requested.map { safe }.orElse(false))
+        }
+        if (!safe) {
+            task.doFirst { current ->
+                if (extension.get().toString().equalsIgnoreCase('.xir') &&
+                        requested.orNull == 'beautified') {
+                    current.logger.warn("{}: using compact XIR; {}.", current.path, reason)
+                }
+            }
+        }
+    }
+
+    boolean builtInSourceTransforms(Map sourceSet) {
+        !sourceSet.stages.values().any { stage ->
+            stage.replacementTask != null || !stage.assets.isEmpty() || stage.transform.get() != null
+        }
     }
 
     private void configureStageTask(Task task, LineageStage stage, String target, boolean primary, Object... upstream) {

@@ -184,9 +184,11 @@ class Step6StitchTasksRegistrar {
             ctx.setFileProperty(t, 'stylesheet', ctx.uniformAsset('stitchLineage', 'postProcessApps', '6.stitch/xsl/identity.xsl'))
             t.source(appXmlFiles)
             t.outputExtension.set('.xir')
-            t.outputFormat.set('beautified')
+            t.outputFormat.convention('beautified')
             ctx.setFileProperty(t, 'outputDir', appXirDir)
             ctx.configureUniformSubtask(t, 'stitchLineage', 'postProcessApps')
+            ctx.configureXirOutput(t, ctx.cfg.uniformStages.stitchLineage, 'postProcessApps', false,
+                    'stitched application content can contain significant whitespace')
         }
         def recordedApps = ctx.manageBatchOutputs(postProcess, appXmlFiles, appXirDir, '.xir',
                 'generateApps', stitchStage?.dependencies ?: [])

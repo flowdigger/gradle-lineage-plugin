@@ -8,8 +8,17 @@
     <xsl:param name="selection-uri" as="xs:string" required="yes"/>
     <xsl:param name="source-root-uri" as="xs:string" required="yes"/>
     <xsl:param name="source-key" as="xs:string" required="yes"/>
+    <xsl:param name="strip-observation-indentation" as="xs:string" select="'false'"/>
     <xsl:key name="discarded" match="discard" use="concat(@path, '|', @ordinal)"/>
     <xsl:variable name="selection" select="doc($selection-uri)"/>
+
+    <xsl:template match="text()[not(normalize-space())]
+            [parent::lineage or parent::package or parent::procedure or parent::view
+             or parent::insert or parent::update or parent::merge or parent::delete]">
+        <xsl:if test="$strip-observation-indentation ne 'true'">
+            <xsl:copy/>
+        </xsl:if>
+    </xsl:template>
 
     <xsl:template match="procedure | view">
         <xsl:variable name="uri" select="string(base-uri(.))"/>

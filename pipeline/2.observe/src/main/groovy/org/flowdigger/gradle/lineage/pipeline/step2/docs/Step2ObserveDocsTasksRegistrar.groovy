@@ -28,6 +28,7 @@ class Step2ObserveDocsTasksRegistrar {
             targetExtension.set('.xir')
             legacyXmlOutput.set(true)
             onlyIf { !fdFiles.empty }
+            ctx.configureXirOutput(delegate, null, null, false, 'OOXML can contain significant whitespace')
         }
 
         ctx.project.tasks.register("ooxmlTablesToXir", ctx.xsltTaskClass) {
@@ -41,7 +42,8 @@ class Step2ObserveDocsTasksRegistrar {
             })
             outputDir.set(ctx.project.file("${ctx.observeRoot}/ooxml/fd"))
             outputExtension.set('.xir')
-            outputFormat.set('beautified')
+            outputFormat.convention('beautified')
+            ctx.configureXirOutput(delegate, null, null, false, 'document table content has no proven whitespace policy')
         }
 
         ['ooxmlToCanonical', 'fdToCanonical', 'ooxmlTablesToXir']

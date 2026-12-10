@@ -4,6 +4,7 @@ import org.gradle.api.Project
 import org.gradle.api.file.Directory
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Provider
+import org.gradle.api.provider.Property
 
 /**
  * DSL accessor for default pipeline assets shipped with the plugin:
@@ -16,9 +17,11 @@ import org.gradle.api.provider.Provider
 class LineageDefaults {
     private final Project project
     private LineageAssets assets
+    final Property<String> xirOutputFormat
 
     LineageDefaults(Project project) {
         this.project = project
+        xirOutputFormat = project.objects.property(String)
     }
 
     synchronized LineageAssets getAssets() {

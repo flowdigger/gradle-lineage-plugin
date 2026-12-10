@@ -40,6 +40,8 @@ class Step1ParseTasksRegistrar {
                     t.description = "Phase 1.parse ${kind} AST extraction for ${key}."
                     configureSqlTask(t, sourceSet as Map<String, Object>, outputDirectory)
                     ctx.configureSourceTask(t, sourceSet, 'parseLineageSources', 'syncLineageRepos')
+                    ctx.configureXirOutput(t, ctx.sourceStage(sourceSet, 'parseLineageSources'), null,
+                            ctx.builtInSourceTransforms(sourceSet), 'custom source transforms have no proven whitespace policy')
                 }
             } else if (task == null && kind == 'java') {
                 task = ctx.project.tasks.register("parseJavaSources${taskSuffix}", ctx.xmlAstJavaTaskClass) { t ->
@@ -47,12 +49,14 @@ class Step1ParseTasksRegistrar {
                     t.description = "Phase 1.parse Java AST extraction for ${key}."
                     t.sourceDirectory.set(ctx.project.file(sourceSet.sourceDirectoryAbsolute.toString()))
                     ctx.setFileProperty(t, 'destinationDirectory', outputDirectory)
-                    t.targetExtension.set('.xml')
+                    t.targetExtension.convention('.xir')
                     t.includes.set(sourceSet.includes as List<String>)
-                    t.outputFormat.set('beautified')
+                    t.outputFormat.convention('beautified')
                     t.continueOnError.set(true)
                     t.force.set(false)
                     ctx.configureSourceTask(t, sourceSet, 'parseLineageSources', 'syncLineageRepos')
+                    ctx.configureXirOutput(t, ctx.sourceStage(sourceSet, 'parseLineageSources'), null,
+                            ctx.builtInSourceTransforms(sourceSet), 'custom source transforms have no proven whitespace policy')
                 }
             } else if (task == null && kind == 'config') {
                 task = ctx.project.tasks.register("parseConfigSources${taskSuffix}", ctx.copyTaskClass) { t ->
@@ -75,12 +79,15 @@ class Step1ParseTasksRegistrar {
                     include(includes as List<String>)
                     exclude(excludes as List<String>)
                 }
-                def extension = kind == 'config' ? '' : ctx.stageParameter(sourceSet, 'parseLineageSources',
-                        'targetExtension', kind == 'java' ? '.xml' : '.xir')
-                if (extension instanceof org.gradle.api.provider.Provider) extension = extension.get()
-                if (kind != 'config' && !(extension == '.xir' || extension.toString().endsWith('.xml'))) {
-                    throw new GradleException("Stage 'parseLineageSources' on sourceSet '${sourceSet.name}' requires targetExtension '.xir' or an extension ending in '.xml'.")
+                def sourceName = sourceSet.name.toString()
+                def extension = kind == 'config' ? ctx.project.provider { '' } : task.get().targetExtension.map { value ->
+                    if (!(value == '.xir' || value.toString().endsWith('.xml'))) {
+                        throw new GradleException("Stage 'parseLineageSources' on sourceSet '${sourceName}' requires targetExtension '.xir' or an extension ending in '.xml'.")
+                    }
+                    value.toString()
                 }
+                extension.get()
+                if (kind == 'java') sourceSet.parseOutputExtension = extension
                 if (kind in ['java', 'plsql', 'tsql']) {
                     def sourceDirectory = ctx.project.file(sourceSet.sourceDirectoryAbsolute.toString())
                     def manifest = ctx.project.file("${ctx.parseRoot}/.lineage-managed/${task.name}.json")
@@ -93,7 +100,7 @@ class Step1ParseTasksRegistrar {
                             true
                         }
                     }
-                    ctx.configureParserOutputCleanup(task, inputFiles, outputDirectory, extension.toString())
+                    ctx.configureParserOutputCleanup(task, inputFiles, outputDirectory, extension)
                 }
                 task = ctx.manageBatchOutputs(task, inputFiles, outputDirectory, extension,
                         'syncLineageRepos', ctx.sourceStage(sourceSet, 'parseLineageSources').dependencies)

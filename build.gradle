@@ -12,7 +12,7 @@ plugins {
 }
 
 group = 'org.flowdigger.gradle'
-version = '1.0.2'
+version = '1.1.2'
 
 checkstyle {
 	toolVersion = '10.26.1'
@@ -20,6 +20,7 @@ checkstyle {
 }
 
 repositories {
+	mavenLocal()
 	mavenCentral()
 }
 
@@ -34,6 +35,7 @@ java {
 subprojects {
 	apply plugin: 'groovy'
 	repositories {
+		mavenLocal()
 		mavenCentral()
 	}
 	dependencies {
@@ -140,6 +142,9 @@ test {
 			'generateMetadataFileForPluginMavenPublication',
 			'generatePomFileForLineageConventionsPluginMarkerMavenPublication'
 	systemProperty 'lineage.test.version', project.version.toString()
+	if (System.getProperty('maven.repo.local')) {
+		systemProperty 'maven.repo.local', System.getProperty('maven.repo.local')
+	}
 	systemProperty 'lineage.test.jar', tasks.named('jar').flatMap { it.archiveFile }.get().asFile.absolutePath
 	finalizedBy tasks.named('jacocoTestReport')
 }

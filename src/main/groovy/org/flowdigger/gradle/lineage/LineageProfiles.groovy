@@ -76,6 +76,7 @@ class LineageStage {
     final String name
     final Map<String, Object> assets = [:]
     final Map<String, Object> parameters = [:]
+    final Map<String, Object> taskProperties = [:]
     final List<Object> dependencies = []
     final MutableProperty<Object> outputFile = new MutableProperty<>()
     final MutableProperty<Object> outputDirectory = new MutableProperty<>()
@@ -116,6 +117,24 @@ class LineageStage {
         dependencies.addAll(tasks.flatten())
     }
 
+    void taskProperty(String key, Object value) {
+        if (!key?.trim() || value == null) {
+            throw new GradleException("Stage '${name}' task property key and value must be provided.")
+        }
+        taskProperties[key.trim()] = value
+    }
+
+    Map<String, Object> effectiveTaskProperties() {
+        def result = new LinkedHashMap<String, Object>(taskProperties)
+        if (name == 'parseLineageSources' && parameters.containsKey('outputFormat')) {
+            if (result.containsKey('outputFormat')) {
+                throw new GradleException("Stage '${name}' cannot set outputFormat through both parameter and taskProperty in the same scope.")
+            }
+            result.outputFormat = parameters.outputFormat
+        }
+        result
+    }
+
     void replaceWith(Object task) {
         if (task == null) {
             throw new GradleException("Stage '${name}' replacement task must be provided.")
@@ -128,6 +147,11 @@ class LineageStage {
         [profile, sourceSet].findAll { it != null }.each { stage ->
             result.assets.putAll(stage.assets)
             result.parameters.putAll(stage.parameters)
+            def properties = stage.effectiveTaskProperties()
+            if (properties.containsKey('outputFormat')) {
+                result.taskProperties.keySet().removeAll { it.endsWith('::outputFormat') }
+            }
+            result.taskProperties.putAll(properties)
             result.dependencies.addAll(stage.dependencies)
             if (stage.replacementTask != null) {
                 result.replacementTask = stage.replacementTask
@@ -142,6 +166,7 @@ class LineageStage {
                 result.transform.set(stage.transform.get())
             }
         }
+        if (name == 'parseLineageSources') result.parameters.remove('outputFormat')
         result
     }
 }

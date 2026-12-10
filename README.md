@@ -370,21 +370,112 @@ normalization.
 
 `parameter('name', value)` configures the stage's primary task; use
 `parameter('subtask::name', value)` for an auxiliary transform. Source-stage
-subtask names are `normalizeDomain`, `mergeJava`, and `collect` where applicable;
+subtask names are `normalizeDomain`, `filterDefinitions`, `mergeJava`, and `collect` where applicable;
 uniform subtask names are `generateApps`, `postProcessApps`, `json`,
 `appGraphML`, `appRDF`, `layout`, and `appJson`. Parameters on XSLT/XQuery tasks
 are passed to the transform; parameters on other tasks set matching task properties.
 Configure parser paths with the source set's `sourceDirectory` and the stage's
 `outputDirectory`, not task parameters. Parser `targetExtension` accepts `.xir` or
 an extension ending in `.xml`; both formats feed the built-in observation stages.
+Built-in lineage Java and SQL parsers default to `.xir`; the standalone Java
+parser plugin still defaults to `.xml`. To retain XML in lineage, set
+`parameter('targetExtension', '.xml')` on the Java `parseLineageSources` stage.
+On format changes, manifest-owned obsolete ASTs are pruned. Older unowned ASTs
+are left untouched and ignored by built-in Java observations when their extension
+does not match the selected parser format. Replacement parsers retain their
+existing XML/XIR input contract.
 Java, PL/SQL, and T-SQL parsers default to `force = false`, reusing existing
 ASTs when their source files have not changed. Set
 `parameter('force', true)` on `parseLineageSources` to reparse all selected
 files whenever the parser task executes; Gradle may still consider the task
 up-to-date on later builds.
+With a shared ANTLR parser version that supports interrupted-run resume, SQL
+parsing also reuses newer nonempty ASTs after an interrupted or failed run,
+even if parser state is missing. Changing formatting or parser settings does
+not force those ASTs to be regenerated; use `force = true` and
+`--rerun-tasks` for a consistent full reparse. Existing nonempty partial ASTs
+from older parser versions cannot be detected; remove or regenerate suspect
+files. Consumers must resolve the updated shared ANTLR parser dependency for
+this behavior.
 SQL parsers log individual parse failures and continue by default; failed inputs
 produce no AST or downstream flow. Set `parameter('failOnError', true)` to fail
 the build instead.
+
+### XIR formatting defaults
+
+With lineage and companion plugins at version `1.1.2`, set the default once:
+
+```groovy
+lineagePipeline {
+  defaults {
+    xirOutputFormat.set('beautified') // also accepts a Provider<String>
+  }
+  profiles {
+    profile('plsql') {
+      stages {
+        stage('extractLineageObservations') {
+          taskProperty('normalizeDomain::outputFormat', 'compact')
+        }
+      }
+    }
+  }
+}
+```
+
+Accepted values are `compact` and `beautified` (case-insensitive). An unset global
+default preserves existing task conventions. The global default affects `.xir`
+outputs only, not XML, JSON, GraphML or RDF.
+
+Precedence is existing task convention, global default, profile stage, then
+source-set stage. Within one scope, a qualified target overrides an unqualified
+`taskProperty('outputFormat', ...)`; an unqualified source-set setting overrides
+even qualified settings inherited from its profile. Explicit Gradle task property
+assignments still take precedence over these conventions.
+
+Format task properties are supported on parser and observation source stages.
+SQL observations additionally support `normalizeDomain::outputFormat` and
+`filterDefinitions::outputFormat`. The uniform `stitchLineage` stage accepts only
+`postProcessApps::outputFormat`. Unsupported properties/targets and ignored
+replacement settings fail during configuration. Replacement tasks control their
+own serialization. Config sources retain their own transform/output conventions.
+
+Legacy parser `parameter('outputFormat', ...)` remains supported, but cannot be
+combined with `taskProperty('outputFormat', ...)` in the same scope. On XSLT and
+XQuery tasks, `parameter('outputFormat', ...)` remains a stylesheet/query
+parameter, not a serialization setting.
+
+Full multiline indentation is enabled only for audited built-in SQL/Java AST
+and observation pipelines. SQL extraction emits element/attribute observations;
+Java extraction, including `java-values-extract.xsl`, likewise emits structured
+facts with values in attributes. Normalization/selection and Java collection
+consumers discard structural whitespace; SQL filtering removes indentation only
+within known element-only observation containers.
+
+Custom assets, transforms or stage replacements make the source pipeline's
+provenance unknown. Such pipelines, document/OOXML conversion and stitched
+identity output stay compact and log a task-specific warning when beautification
+is requested. Format overrides cannot enable structural indentation at these
+boundaries. No declaration marker or global reader whitespace stripping is added:
+ordinary XIR readers continue to see indentation as text. Consumers decide which
+whitespace is significant.
+
+For local release verification, put `mavenLocal()` before remote repositories in
+`pluginManagement.repositories`. The lineage build also checks Maven local first
+for dependencies. Publish changed companion plugins before lineage, using the
+same isolated repository throughout:
+
+```shell
+./gradlew publishToMavenLocal -Dmaven.repo.local=/absolute/path/to/isolated-maven
+```
+
+To verify existing checkouts without synchronizing repositories or overwriting
+normal outputs, run the consumer with its separate test root:
+
+```shell
+./gradlew extractLineageObservations -x syncLineageRepos --offline \
+  -Dmaven.repo.local=/absolute/path/to/isolated-maven \
+  -PbuildRoot=/absolute/path/to/isolated-output
+```
 
 ### Asset keys
 

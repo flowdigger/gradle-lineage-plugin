@@ -20,6 +20,257 @@ class PackagedLineageConsumerTest {
     File tempDir
 
     @Test
+    void "sql parser resumes when shared parser state is missing"() {
+        def companionRepo = System.getProperty('maven.repo.local')
+        def pluginRoot = new File(System.getProperty('user.dir'))
+        def antlrBuild = new File(pluginRoot.parentFile, 'gradle-antlr-plugin')
+        Assumptions.assumeTrue(companionRepo != null && antlrBuild.isDirectory(),
+                'Requires locally published companion artifacts and the shared parser checkout')
+        def version = System.getProperty('lineage.test.version')
+        def localRepo = new File(tempDir, 'maven')
+        def consumer = new File(tempDir, 'consumer')
+        def origin = new File(tempDir, 'origin')
+        consumer.mkdirs()
+        origin.mkdirs()
+        installPlugin(localRepo, pluginRoot, new File(System.getProperty('lineage.test.jar')), version)
+        writeOrigin(origin)
+        writeConsumer(consumer, localRepo, origin, version)
+        def settings = new File(consumer, 'settings.gradle')
+        settings.text = settings.text.replace('pluginManagement {',
+                "pluginManagement {\n  includeBuild('${quote(antlrBuild)}')")
+                .replace('    gradlePluginPortal()',
+                "    maven { url = uri('${quote(new File(companionRepo))}') }\n    gradlePluginPortal()")
+        settings << "\nincludeBuild('${quote(antlrBuild)}')\n"
+        def build = new File(consumer, 'build.gradle')
+        ['xml', 'ooxml', 'antlr.java', 'antlr.plsql'].each { id ->
+            build.text = build.text.replace("id 'org.flowdigger.${id}' version '1.0.1'",
+                    "id 'org.flowdigger.${id}' version '1.1.2'")
+        }
+
+        run(consumer, 'parseLineageSources')
+        def parse = new File(consumer, 'build/lineage/1.parse/sql/db/ast')
+        def complete = new File(parse, 'alpha/loader.xir')
+        def missing = new File(parse, 'alpha/keep.xir')
+        def state = new File(consumer, 'build/xmlast-state/parsePlsqlSourcesDb.txt')
+        assertTrue(complete.isFile())
+        assertTrue(missing.isFile())
+        assertTrue(state.isFile())
+        complete.text = 'retained AST'
+        assertTrue(complete.setLastModified(System.currentTimeMillis() + 60000))
+        assertTrue(missing.delete())
+        assertTrue(state.delete())
+
+        def resumed = run(consumer, 'parseLineageSources')
+        assertTrue(resumed.output.contains('[SKIP] alpha/loader.sql'), resumed.output)
+        assertEquals('retained AST', complete.text)
+        assertTrue(missing.isFile())
+        assertTrue(state.isFile())
+    }
+
+    @Test
+    void "java parser migration preserves unowned XML and observes only selected format"() {
+        def companionRepo = System.getProperty('maven.repo.local')
+        Assumptions.assumeTrue(companionRepo != null, 'Requires locally published 1.1.2 companion artifacts')
+        def version = System.getProperty('lineage.test.version')
+        def localRepo = new File(tempDir, 'maven')
+        def consumer = new File(tempDir, 'consumer')
+        def origin = new File(tempDir, 'origin')
+        consumer.mkdirs()
+        origin.mkdirs()
+        installPlugin(localRepo, new File(System.getProperty('user.dir')),
+                new File(System.getProperty('lineage.test.jar')), version)
+        writeOrigin(origin)
+        writeConsumer(consumer, localRepo, origin, version)
+        def settings = new File(consumer, 'settings.gradle')
+        settings.text = settings.text.replace('    gradlePluginPortal()',
+                "    maven { url = uri('${quote(new File(companionRepo))}') }\n    gradlePluginPortal()")
+        def build = new File(consumer, 'build.gradle')
+        ['xml', 'ooxml', 'antlr.java', 'antlr.plsql'].each { id ->
+            build.text = build.text.replace("id 'org.flowdigger.${id}' version '1.0.1'",
+                    "id 'org.flowdigger.${id}' version '1.1.2'")
+        }
+        def profiles = new File(consumer, 'profiles.gradle')
+        profiles.text = '''
+lineagePipeline.profiles {
+  profile('java') {
+    stages { stage('parseLineageSources') { parameter('targetExtension', '.xml') } }
+  }
+}
+'''
+        run(consumer, 'extractLineageObservations')
+        def parse = new File(consumer, 'build/lineage/1.parse/java/app/ast/example')
+        def observation = new File(consumer, 'build/lineage/2.observe/java/app/example/App.xir')
+        def xml = new File(parse, 'App.xml')
+        assertTrue(xml.isFile())
+        assertTrue(xml.text.contains('>package</t>'))
+        assertTrue(observation.isFile())
+        def expected = observation.text.replaceAll(/\s+(?=[()])/, '')
+        def manifest = new File(consumer, 'build/lineage/1.parse/.lineage-managed/parseJavaSourcesApp.json')
+        assertTrue(manifest.delete())
+        profiles.text = ''
+        run(consumer, 'extractLineageObservations')
+        assertTrue(xml.isFile(), 'Unowned XML must remain untouched')
+        assertTrue(new File(parse, 'App.xir').isFile())
+        assertEquals(expected, observation.text.replaceAll(/\s+(?=[()])/, ''))
+        def javaSource = new File(origin, 'java/example/App.java')
+        def validJava = javaSource.text
+        javaSource.text = 'package example; class App { void broken( {'
+        git(origin, 'add', 'java/example/App.java')
+        commit(origin)
+        def failed = GradleRunner.create().withProjectDir(consumer)
+                .withArguments('extractLineageObservations', '--no-configuration-cache', '--max-workers=2').buildAndFail()
+        assertTrue(failed.output.contains('[FAILURE]'), failed.output)
+        assertFalse(failed.output.contains('> Task :observeJavaApp'), failed.output)
+        assertTrue(xml.isFile(), 'Unowned XML must survive failed parsing')
+        javaSource.text = validJava
+        git(origin, 'add', 'java/example/App.java')
+        commit(origin)
+        run(consumer, 'extractLineageObservations')
+        assertEquals(expected, observation.text.replaceAll(/\s+(?=[()])/, ''))
+        profiles.text = '''
+lineagePipeline.profiles {
+  profile('java') {
+    stages { stage('parseLineageSources') { parameter('targetExtension', '.xml') } }
+  }
+}
+'''
+        run(consumer, 'extractLineageObservations')
+        assertTrue(xml.isFile())
+        assertFalse(new File(parse, 'App.xir').exists(), 'Manifest-owned XIR should be pruned')
+        assertEquals(expected, observation.text.replaceAll(/\s+(?=[()])/, ''))
+        profiles.text = ''
+        build << '''
+tasks.configureEach {
+  if (name == 'parseJavaSourcesApp') targetExtension.set('.ast.xml')
+}
+'''
+        def customExtension = run(consumer, 'extractLineageObservations')
+        assertTrue(new File(parse, 'App.ast.xml').isFile(), customExtension.output + "\n" + parse.listFiles().toList())
+        assertFalse(xml.exists(), 'Manifest-owned XML should be pruned')
+        assertFalse(observation.exists())
+        assertEquals(expected, new File(observation.parentFile, 'App.ast.xir').text.replaceAll(/\s+(?=[()])/, ''))
+    }
+
+    @Test
+    void "local release observations honor global formats and preserve evidence"() {
+        def companionRepo = System.getProperty('maven.repo.local')
+        Assumptions.assumeTrue(companionRepo != null, 'Requires locally published 1.1.2 companion artifacts')
+        def version = System.getProperty('lineage.test.version')
+        def localRepo = new File(tempDir, 'maven')
+        def consumer = new File(tempDir, 'consumer')
+        def origin = new File(tempDir, 'origin')
+        consumer.mkdirs()
+        origin.mkdirs()
+        installPlugin(localRepo, new File(System.getProperty('user.dir')),
+                new File(System.getProperty('lineage.test.jar')), version)
+        writeOrigin(origin)
+        writeConsumer(consumer, localRepo, origin, version)
+        def settings = new File(consumer, 'settings.gradle')
+        settings.text = settings.text.replace('    gradlePluginPortal()',
+                "    maven { url = uri('${quote(new File(companionRepo))}') }\n    gradlePluginPortal()")
+        def build = new File(consumer, 'build.gradle')
+        ['xml', 'ooxml', 'antlr.java', 'antlr.plsql'].each { id ->
+            build.text = build.text.replace("id 'org.flowdigger.${id}' version '1.0.1'",
+                    "id 'org.flowdigger.${id}' version '1.1.2'")
+        }
+        new File(consumer, 'profiles.gradle').text = '''
+lineagePipeline {
+  defaults { xirOutputFormat.set(providers.gradleProperty('xirFormat').orElse('beautified')) }
+}
+'''
+        write(consumer, 'snapshot.xsl', '''
+<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0">
+  <xsl:strip-space elements="*"/>
+  <xsl:mode on-no-match="shallow-copy"/>
+</xsl:stylesheet>
+''')
+        build << '''
+tasks.register('snapshotObservations', org.flowdigger.gradle.xml.XsltTask) {
+  dependsOn('extractLineageObservations')
+  stylesheet.set(file('snapshot.xsl'))
+  source(fileTree('build/lineage/2.observe') {
+    include 'raw-sql/**/*.xir', 'sql/**/*.xir', 'selected-sql/**/*.xir', 'java/**/*.xir'
+  })
+  outputDir.set(layout.buildDirectory.dir('observation-snapshot'))
+  outputExtension.set('.xml')
+}
+'''
+        def arguments = ['extractLineageObservations', '-PxirFormat=beautified',
+                         '--configuration-cache', '--max-workers=2']
+        def first = GradleRunner.create().withProjectDir(consumer).withArguments(arguments).build()
+        assertTrue(first.output.contains('BUILD SUCCESSFUL'))
+        def roots = ['raw-sql/db', 'sql/db', 'selected-sql/db', 'java/app']
+        def snapshots = [:]
+        roots.each { relative ->
+            def directory = new File(consumer, "build/lineage/2.observe/${relative}")
+            def files = []
+            directory.eachFileRecurse { if (it.name.endsWith('.xir')) files << it }
+            assertFalse(files.empty, relative)
+            files.each { file ->
+                assertTrue(file.text.contains('\n  ('), file.path)
+                snapshots[file] = file.text.replaceAll(/\s+(?=[()])/, '')
+            }
+        }
+        GradleRunner.create().withProjectDir(consumer).withArguments(arguments).build()
+        def repeat = GradleRunner.create().withProjectDir(consumer).withArguments(arguments).build()
+        assertTrue(repeat.output.contains('Configuration cache entry reused.'), repeat.output)
+        assertTrue(repeat.output.contains(':observeSqlDb UP-TO-DATE'), repeat.output)
+        run(consumer, 'snapshotObservations', '-PxirFormat=beautified')
+        def semanticSnapshots = [:]
+        def snapshotRoot = new File(consumer, 'build/observation-snapshot')
+        snapshotRoot.eachFileRecurse { file ->
+            if (file.name.endsWith('.xml')) {
+                semanticSnapshots[file] = groovy.xml.XmlUtil.serialize(new groovy.xml.XmlParser().parse(file))
+            }
+        }
+        assertFalse(semanticSnapshots.isEmpty())
+        GradleRunner.create().withProjectDir(consumer).withArguments(
+                'extractLineageObservations', '-PxirFormat=compact', '--configuration-cache', '--max-workers=2').build()
+        snapshots.each { file, expected ->
+            assertEquals(expected, file.text.replaceAll(/\s+(?=[()])/, ''), file.path)
+            assertFalse(file.text.contains('\n  ('), file.path)
+        }
+        run(consumer, 'snapshotObservations', '-PxirFormat=compact', '--rerun-tasks')
+        semanticSnapshots.each { file, expected ->
+            assertEquals(expected, groovy.xml.XmlUtil.serialize(new groovy.xml.XmlParser().parse(file)), file.path)
+        }
+        run(consumer, 'snapshotObservations', '-PxirFormat=beautified')
+        snapshots.keySet().each { file -> assertTrue(file.text.contains('\n  ('), file.path) }
+        semanticSnapshots.each { file, expected ->
+            assertEquals(expected, groovy.xml.XmlUtil.serialize(new groovy.xml.XmlParser().parse(file)), file.path)
+        }
+        write(consumer, 'custom-observe.xsl', '''
+<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0">
+  <xsl:template match="/">
+    <lineage><procedure name="alpha.loader"><label xml:space="preserve"> before <b/> after </label><space xml:space="preserve"><xsl:text> </xsl:text></space></procedure></lineage>
+  </xsl:template>
+</xsl:stylesheet>
+''')
+        new File(consumer, 'profiles.gradle') << '''
+lineagePipeline.profiles {
+  profile('plsql') {
+    stages { stage('extractLineageObservations') { stylesheet('observe', file('custom-observe.xsl')) } }
+  }
+}
+'''
+        def fallback = run(consumer, 'extractLineageObservations', '-PxirFormat=beautified')
+        ['observeSqlDb', 'normalizeSqlDomainDb', 'filterSqlDefinitionsDb'].each { name ->
+            assertTrue(fallback.output.contains(":${name}: using compact XIR"), fallback.output)
+        }
+        def customOutputs = snapshots.keySet().findAll { !it.path.contains('/java/') }
+        assertTrue(customOutputs.findAll { it.path.contains('/selected-sql/') }.any {
+            it.text.contains('" before "')
+        })
+        customOutputs.each { file ->
+            assertFalse(file.text.contains('\n  ('), file.path)
+            if (file.path.contains('/selected-sql/') && !file.text.contains('" before "')) return
+            assertTrue(file.text.contains('" before "'), file.text)
+            assertTrue(file.text.contains('" after "'), file.text)
+            assertTrue(file.text.contains('" "'), file.text)
+        }
+    }
+
+    @Test
     void "packaged default layout preserves lineage evidence"() {
         def dependency = new ProcessBuilder('python3', '-c', 'import yaml').redirectErrorStream(true).start()
         def dependencyOutput = dependency.inputStream.getText('UTF-8')
@@ -245,7 +496,7 @@ lineagePipeline {
         run(projectDir, 'parseLineageSources')
         def outputs = [
                 new File(projectDir, 'build/lineage/1.parse/sql/db/ast/alpha/loader.xir'),
-                new File(projectDir, 'build/lineage/1.parse/java/app/ast/example/App.xml')
+                new File(projectDir, 'build/lineage/1.parse/java/app/ast/example/App.xir')
         ]
         outputs.each { assertTrue(it.isFile(), "Missing parsed output ${it}") }
         outputs.each {

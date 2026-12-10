@@ -10,6 +10,7 @@
     <xsl:output method="xml" indent="yes" encoding="UTF-8"/>
     <xsl:strip-space elements="*"/>
     <xsl:mode on-no-match="shallow-skip"/>
+    <xsl:param name="parser-output-extension" as="xs:string" select="''"/>
 
     <xsl:function name="jf:clean-text" as="xs:string">
         <xsl:param name="n" as="node()?"/>
@@ -72,8 +73,11 @@
     </xsl:function>
 
     <xsl:template match="/ast">
+        <xsl:variable name="relative-path" select="substring-after(base-uri(.), $source-root-uri)"/>
         <xsl:variable name="relative-source" select="if ($source-root-uri ne '' and starts-with(base-uri(.), $source-root-uri))
-                then replace(substring-after(base-uri(.), $source-root-uri), '\.xml$', '.java')
+                then (if ($parser-output-extension ne '' and ends-with($relative-path, $parser-output-extension))
+                      then substring($relative-path, 1, string-length($relative-path) - string-length($parser-output-extension)) || '.java'
+                      else replace($relative-path, '\.(xml|xir)$', '.java'))
                 else string(@source)"/>
         <xsl:variable name="artifact" select="string-join(($source-key[. ne ''], $relative-source), ':')"/>
         <xsl:variable name="packageName" as="xs:string"

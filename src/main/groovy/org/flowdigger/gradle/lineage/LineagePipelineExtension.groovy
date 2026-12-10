@@ -55,6 +55,10 @@ class LineagePipelineExtension {
         LineageProfiles.configure(profiles, closure)
     }
 
+    void defaults(Closure<?> closure) {
+        LineageProfiles.configure(defaults, closure)
+    }
+
     void stages(Closure<?> closure) {
         LineageProfiles.configure(stages, closure)
     }

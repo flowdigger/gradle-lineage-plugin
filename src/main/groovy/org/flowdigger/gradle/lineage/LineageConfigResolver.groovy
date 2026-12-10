@@ -7,6 +7,9 @@ class LineageConfigResolver {
     private static final List<String> STRATEGIES = LineageProfiles.BUILT_IN_STRATEGIES + ['custom']
 
     static Map<String, Object> resolve(Project project, LineagePipelineExtension ext) {
+        if (ext.defaults?.xirOutputFormat?.present) {
+            LineageStageContracts.outputFormat(ext.defaults.xirOutputFormat, 'defaults.xirOutputFormat')
+        }
         def parseBool = { Object v ->
             def s = (v ?: '').toString().trim().toLowerCase()
             s in ['1', 'true', 'yes', 'y', 'on']
