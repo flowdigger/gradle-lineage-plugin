@@ -4,30 +4,42 @@ import org.gradle.api.GradleException
 import org.gradle.api.Project
 
 class LineageConfigResolver {
-    private static final String ANTLR_PLUGIN_ID = 'org.flowdigger.antlr'
+    private static final List<String> STRATEGIES = LineageProfiles.BUILT_IN_STRATEGIES + ['custom']
 
     static Map<String, Object> resolve(Project project, LineagePipelineExtension ext) {
+        if (ext.defaults?.xirOutputFormat?.present) {
+            LineageStageContracts.outputFormat(ext.defaults.xirOutputFormat, 'defaults.xirOutputFormat')
+        }
         def parseBool = { Object v ->
             def s = (v ?: '').toString().trim().toLowerCase()
             s in ['1', 'true', 'yes', 'y', 'on']
         }
         def sourceRoot = (ext.sourceRoot ?: project.rootProject.projectDir.parentFile.absolutePath).toString()
-        def defaultBuildRoot = (ext.lineageBuildRoot
-                ?: project.layout.buildDirectory.dir('lineage-uniform').get().asFile.absolutePath).toString()
-        def buildRoot = (project.findProperty('buildRoot')
-                ?: project.findProperty('lineageBuildRoot')
-                ?: project.providers.environmentVariable('LINEAGE_BUILD_ROOT').orNull
-                ?: defaultBuildRoot).toString()
+        def buildRoot = resolveBuildRoot(project, ext)
         def skipValidations = parseBool(project.findProperty('skipLineageValidations') ?: project.providers.environmentVariable('SKIP_LINEAGE_VALIDATIONS').orNull ?: ext.skipLineageValidations)
-        def legacySchemaNames = normalizeSchemaNames(ext.schemaNames as List<?>, false)
+        def verifyVreOverride = project.findProperty('verifyVreJavaLineageCoverage')
+        def verifyVreJavaLineageCoverage = parseBool(verifyVreOverride != null ? verifyVreOverride : ext.verifyVreJavaLineageCoverage)
+        def schemaAliases = normalizeSchemaAliases(ext.schemaAliases)
+        def systemId = normalizeSystemId(ext.systemId)
+        def reachabilityMaxRounds = (ext.reachabilityMaxRounds ?: 1000) as Integer
+        if (reachabilityMaxRounds < 1) {
+            throw new GradleException("lineagePipeline.reachabilityMaxRounds must be positive, got ${reachabilityMaxRounds}.")
+        }
+        def legacySchemaNames = canonicalSchemaNames(ext.schemaNames as List<?>, schemaAliases, false)
         def architectureModelFile = (ext.architectureModelFile ?: "${sourceRoot}/architecture/vortex-archimate-risk.xml").toString()
         def architectureProcessedFile = (ext.architectureProcessedFile ?: "${buildRoot}/6.stitch/architecture/${new File(architectureModelFile).name}").toString()
+        def architectureInputFormat = (ext.architecture.inputFormat.get() ?: 'model').trim()
+        if (!(architectureInputFormat in ['model', 'archimate-exchange'])) {
+            throw new GradleException("Unknown architecture input format '${architectureInputFormat}'. Available: model, archimate-exchange")
+        }
+        LineageStageContracts.validateUniform(ext.stages.items)
         def appSticherStylesheet = normalizeOptionalFilePath(project,
                 project.findProperty('appSticherStylesheet')
                         ?: project.providers.environmentVariable('APP_STICHER_STYLESHEET').orNull
                         ?: ext.appSticherStylesheet,
                 'appSticherStylesheet')
-        if (appSticherStylesheet != null && !new File(appSticherStylesheet).exists()) {
+        def stitcherOverridden = ext.stages.items.stitchLineage?.assets?.containsKey('generateApps')
+        if (!stitcherOverridden && appSticherStylesheet != null && !new File(appSticherStylesheet).exists()) {
             throw new GradleException("Configured appSticherStylesheet does not exist: ${appSticherStylesheet}")
         }
         def repos = ext.repos.items ?: []
@@ -57,12 +69,27 @@ class LineageConfigResolver {
                     throw new GradleException("sourceSet name must be non-empty.")
                 }
 
-                def parserPlugin = sourceSet.parserPlugin.get()?.toString()?.trim()
-                if (!parserPlugin) {
-                    throw new GradleException("sourceSet '${sourceSetName}' must set parserPlugin.")
+                def parserPlugin = normalizeParserPlugin(sourceSet.parserPlugin.get())
+                def profileName = sourceSet.profile.get()?.toString()?.trim()
+                if (!profileName && parserPlugin) {
+                    profileName = parserPlugin.tokenize('.').last()
                 }
-                if (!isAcceptedParserPlugin(parserPlugin)) {
-                    throw new GradleException("Unsupported parser plugin '${parserPlugin}' for sourceSet '${sourceSetName}'. Accepted: ${ANTLR_PLUGIN_ID} and ${ANTLR_PLUGIN_ID}.*")
+                if (!profileName) {
+                    throw new GradleException("sourceSet '${sourceSetName}' must set profile or parserPlugin.")
+                }
+                def profile = ext.profiles.items[profileName]
+                if (profile == null) {
+                    throw new GradleException("Unknown lineage profile '${profileName}' for sourceSet '${sourceSetName}'. Available: ${ext.profiles.items.keySet().sort().join(', ')}")
+                }
+                def strategy = profile.strategy.get()?.toString()?.trim()
+                if (!(strategy in STRATEGIES)) {
+                    throw new GradleException("Profile '${profileName}' must select a supported strategy. Available: ${STRATEGIES.join(', ')}")
+                }
+                if (strategy in ['java', 'plsql', 'tsql']) {
+                    def expectedPlugin = "org.flowdigger.antlr.${strategy}"
+                    if (parserPlugin != expectedPlugin) {
+                        throw new GradleException("Profile '${profileName}' uses strategy '${strategy}', which requires parserPlugin '${expectedPlugin}' for sourceSet '${sourceSetName}'.")
+                    }
                 }
 
                 def includes = (sourceSet.includes.get() ?: []).collect { it.toString() }.findAll { !it.isBlank() }
@@ -75,24 +102,52 @@ class LineageConfigResolver {
                     throw new GradleException("sourceSet '${sourceSetName}' must set sourceDirectory.")
                 }
                 def sourceDirectoryRelative = normalizeSourceDirectory(project, sourceDirectoryRaw)
-                def parserKind = parserKindForPlugin(parserPlugin)
-                def configuredSchemas = normalizeSchemaNames(sourceSet.schemas.get() as List<?>, true)
+                def parserKind = strategy
+                def stages = LineageStages.SOURCE_STAGES.collectEntries { stageName ->
+                    [(stageName): LineageStage.combine(stageName, profile.stages.items[stageName], sourceSet.stages.items[stageName])]
+                }
+                LineageStageContracts.validateSource(strategy, sourceSetName, stages)
+                def configuredSchemas = canonicalSchemaNames(sourceSet.schemas.get() as List<?>, schemaAliases, true)
                 def derivedSchemas = isSqlParserKind(parserKind)
-                        ? deriveSchemaNames(new File(repoDir, sourceDirectoryRelative))
+                        ? canonicalSchemaNames(deriveSchemaNames(new File(repoDir, sourceDirectoryRelative)), schemaAliases, false)
                         : []
                 def effectiveSqlSchemas = configuredSchemas
                         ? configuredSchemas
                         : (derivedSchemas ? derivedSchemas : legacySchemaNames)
                 def sqlSchemaNames = normalizeSchemaNames(effectiveSqlSchemas, false)
+                def catalogFiles = (profile.catalogs.get() ?: []).collect { catalog ->
+                    def file = project.file(catalog)
+                    if (!file.isFile()) {
+                        throw new GradleException("Profile '${profileName}' flow catalog does not exist: ${file}")
+                    }
+                    file.absolutePath
+                }
+                def component = sourceSet.component.get()?.toString()?.trim() ?: ''
+                def packageComponents = (sourceSet.packageComponents.get() ?: [:]).collectEntries { pkg, comp ->
+                    def packageName = pkg?.toString()?.trim()
+                    def componentName = comp?.toString()?.trim()
+                    if (!(packageName ==~ /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/) || !componentName) {
+                        throw new GradleException("sourceSet '${sourceSetName}' packageComponents entry '${pkg}' -> '${comp}' must map a Java package to a non-empty component.")
+                    }
+                    [(packageName): componentName]
+                }
 
                 [
                         name: sourceSetName,
                         parserPlugin: parserPlugin,
                         parserKind: parserKind,
+                        profile: profileName,
+                        strategy: strategy,
+                        stages: stages,
                         includes: includes,
                         sourceDirectoryRelative: sourceDirectoryRelative,
                         sourceDirectoryAbsolute: new File(repoDir, sourceDirectoryRelative).absolutePath,
                         sqlSchemaNames: sqlSchemaNames,
+                        catalogFiles: catalogFiles,
+                        component: component,
+                        packageComponents: packageComponents,
+                        configuredSqlSchemas: configuredSchemas ?: legacySchemaNames,
+                        schemaAliases: schemaAliases,
                         repoName: repoName,
                         repoUri: uri,
                         repoRef: ref,
@@ -112,8 +167,22 @@ class LineageConfigResolver {
         }
 
         def allSourceSets = repoConfigs.collectMany { it.sourceSets }
-        def sqlSourceSets = allSourceSets.findAll { it.parserKind in ['plsql', 'sas', 'tsql'] }
+        def duplicateNames = allSourceSets.countBy { it.name }
+        allSourceSets.each { sourceSet ->
+            sourceSet.key = duplicateNames[sourceSet.name] > 1 ? "${sourceSet.repoName}__${sourceSet.name}".toString() : sourceSet.name
+        }
+        def duplicateKeys = allSourceSets.countBy { it.key }.findAll { key, count -> count > 1 }.keySet()
+        if (!duplicateKeys.isEmpty()) {
+            throw new GradleException("Duplicate lineage source sets within a repository: ${duplicateKeys.join(', ')}")
+        }
+        def duplicateSuffixes = allSourceSets.countBy { LineageTaskNames.toTaskSuffix(it.key.toString()) }
+                .findAll { suffix, count -> !suffix || count > 1 }.keySet()
+        if (!duplicateSuffixes.isEmpty()) {
+            throw new GradleException("Lineage source set names produce conflicting task suffixes: ${duplicateSuffixes.join(', ')}")
+        }
+        def sqlSourceSets = allSourceSets.findAll { it.parserKind in ['plsql', 'tsql'] }
         def javaSourceSets = allSourceSets.findAll { it.parserKind == 'java' }
+        def configSourceSets = allSourceSets.findAll { it.parserKind == 'config' }
         def schemaNames = normalizeSchemaNames(sqlSourceSets.collectMany { it.sqlSchemaNames as List<?> }, false)
         if (schemaNames.isEmpty()) {
             schemaNames = legacySchemaNames
@@ -123,36 +192,59 @@ class LineageConfigResolver {
                 sourceRoot: sourceRoot,
                 buildRoot: buildRoot,
                 skipValidations: skipValidations,
+                verifyVreJavaLineageCoverage: verifyVreJavaLineageCoverage,
+                systemId: systemId,
+                reachabilityMaxRounds: reachabilityMaxRounds,
                 schemaNames: schemaNames,
                 schemaPat: "{${schemaNames.join(',')}}",
                 repos: repoConfigs,
                 sourceSets: allSourceSets,
                 sqlSourceSets: sqlSourceSets,
                 javaSourceSets: javaSourceSets,
+                configSourceSets: configSourceSets,
                 sqlEnabled: !sqlSourceSets.isEmpty(),
                 javaEnabled: !javaSourceSets.isEmpty(),
-                javaSourceSetNames: javaSourceSets.collect { it.name },
+                tsqlEnabled: sqlSourceSets.any { it.parserKind == 'tsql' },
+                plsqlEnabled: sqlSourceSets.any { it.parserKind == 'plsql' },
+                javaSourceSetNames: javaSourceSets.collect { it.key },
                 architectureModelFile: architectureModelFile,
                 architectureProcessedFile: architectureProcessedFile,
+                architectureInputFormat: architectureInputFormat,
+                architecture: ext.architecture,
+                uniformStages: ext.stages.items,
                 appSticherStylesheet: appSticherStylesheet
         ]
     }
 
-    private static String parserKindForPlugin(String parserPluginId) {
-        if (parserPluginId.endsWith(".java")) return "java"
-        if (parserPluginId.endsWith(".plsql")) return "plsql"
-        if (parserPluginId.endsWith(".sas")) return "sas"
-        if (parserPluginId.endsWith(".tsql")) return "tsql"
-        if (parserPluginId == ANTLR_PLUGIN_ID || parserPluginId.startsWith("${ANTLR_PLUGIN_ID}.")) return "antlr"
-        throw new GradleException("Unsupported parser plugin '${parserPluginId}'. Accepted: ${ANTLR_PLUGIN_ID} and ${ANTLR_PLUGIN_ID}.*")
+    static String normalizeSystemId(Object value) {
+        if (value == null) return ''
+        def systemId = value.toString().trim()
+        if (systemId.isEmpty()) return ''
+        if (!(systemId ==~ /[a-z0-9]([a-z0-9-]*[a-z0-9])?/)) {
+            throw new GradleException("lineagePipeline.systemId '${systemId}' must be a lowercase slug of letters, digits and inner hyphens.")
+        }
+        systemId
     }
 
-    private static boolean isAcceptedParserPlugin(String parserPluginId) {
-        parserPluginId == ANTLR_PLUGIN_ID || parserPluginId.startsWith("${ANTLR_PLUGIN_ID}.")
+    static String resolveBuildRoot(Project project, LineagePipelineExtension ext) {
+        def defaultBuildRoot = (ext.buildRoot
+                ?: project.layout.buildDirectory.dir('lineage-uniform').get().asFile.absolutePath).toString()
+        return (project.findProperty('buildRoot')
+                ?: project.providers.environmentVariable('LINEAGE_BUILD_ROOT').orNull
+                ?: defaultBuildRoot)
+                .toString()
     }
 
     private static boolean isSqlParserKind(String parserKind) {
-        parserKind in ['plsql', 'sas', 'tsql']
+        parserKind in ['plsql', 'tsql']
+    }
+
+    private static String normalizeParserPlugin(Object value) {
+        def parserPlugin = value?.toString()?.trim()
+        if (parserPlugin in ['java', 'plsql', 'tsql']) {
+            return "org.flowdigger.antlr.${parserPlugin}"
+        }
+        parserPlugin
     }
 
     private static String normalizeSourceDirectory(Project project, Object rawSourceDirectory) {
@@ -218,10 +310,13 @@ class LineageConfigResolver {
 
     private static String detectCurrentBranch(Project project) {
         try {
-            def output = project.providers.exec {
+            def command = project.providers.exec {
                 commandLine('git', 'rev-parse', '--abbrev-ref', 'HEAD')
                 workingDir(project.rootProject.projectDir)
-            }.standardOutput.asText.getOrElse('').trim()
+                ignoreExitValue = true
+            }
+            if (command.result.get().exitValue != 0) return null
+            def output = command.standardOutput.asText.getOrElse('').trim()
             return output && output != 'HEAD' ? output : null
         } catch (Exception ignored) {
             return null
@@ -242,12 +337,37 @@ class LineageConfigResolver {
             if (raw == null) {
                 return
             }
-            def normalized = raw.toString().trim().toLowerCase()
+            def normalized = raw.toString().trim().toLowerCase(Locale.ROOT)
             if (normalized.isEmpty() && !keepEmpty) {
                 return
             }
             out << normalized
         }
         return out.unique()
+    }
+
+    private static List<String> canonicalSchemaNames(List<?> values, Map<String, String> aliases, boolean keepEmpty) {
+        normalizeSchemaNames(values, keepEmpty).collect { aliases.getOrDefault(it, it) }.unique()
+    }
+
+    private static Map<String, String> normalizeSchemaAliases(Map<?, ?> values) {
+        def aliases = [:] as Map<String, String>
+        (values ?: [:]).each { rawName, rawDomain ->
+            def name = rawName == null ? '' : rawName.toString().trim().toLowerCase(Locale.ROOT)
+            def domain = rawDomain == null ? '' : rawDomain.toString().trim().toLowerCase(Locale.ROOT)
+            if (!name || !domain || name.contains('.') || domain.contains('.') || name.contains('|') || domain.contains('|')) {
+                throw new GradleException("schemaAliases must map non-empty schema identifiers without dots or pipes.")
+            }
+            if (aliases.containsKey(name) && aliases[name] != domain) {
+                throw new GradleException("Conflicting schemaAliases for '${name}'.")
+            }
+            aliases[name] = domain
+        }
+        aliases.each { name, domain ->
+            if (aliases.containsKey(domain) && aliases[domain] != domain) {
+                throw new GradleException("schemaAliases target '${domain}' must be a canonical domain, not another alias.")
+            }
+        }
+        aliases
     }
 }

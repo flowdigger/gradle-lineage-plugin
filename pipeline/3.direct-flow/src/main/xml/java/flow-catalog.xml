@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Built-in Java flow catalog (ADR-0016).
+
+  Rule attributes:
+    id          unique key; a consumer rule with the same id replaces the built-in rule
+    role        entry | source | sink | passthrough | sql-carrier | proc-call | ignore
+    method      Owner.name(args); name may list alternatives (a|b); args is "*" (any), "" (none)
+                or a comma list where a trailing "*" allows more arguments. Matching uses owner, name and arity.
+    annotation  method annotation (entry and source rules)
+    priority    integer, default 0; highest wins when several rules match one call
+    channel     entry channel (http, jms, kafka, schedule, ...)
+    verb        entry verb (http method)
+    path-annotation  class annotation whose value prefixes the entry path
+    from / to   passthrough endpoints: receiver | args | arg:N  ->  return | receiver
+    sql-arg     0-based argument holding SQL text
+    bind-args   N..* or N..M (0-based) arguments bound to SQL placeholders, in order
+    bind-style  positional (default) | named
+    name-arg    0-based argument holding a routine name (proc-call)
+    target      sink target: entity-of-argument | entity-of-repository
+-->
+<flow-catalog version="1">
+    <!-- Entries -->
+    <rule id="spring.web.post" role="entry" annotation="org.springframework.web.bind.annotation.PostMapping"
+          channel="http" verb="POST" path-annotation="org.springframework.web.bind.annotation.RequestMapping"/>
+    <rule id="spring.web.put" role="entry" annotation="org.springframework.web.bind.annotation.PutMapping"
+          channel="http" verb="PUT" path-annotation="org.springframework.web.bind.annotation.RequestMapping"/>
+    <rule id="spring.web.patch" role="entry" annotation="org.springframework.web.bind.annotation.PatchMapping"
+          channel="http" verb="PATCH" path-annotation="org.springframework.web.bind.annotation.RequestMapping"/>
+    <rule id="spring.web.delete" role="entry" annotation="org.springframework.web.bind.annotation.DeleteMapping"
+          channel="http" verb="DELETE" path-annotation="org.springframework.web.bind.annotation.RequestMapping"/>
+    <rule id="spring.web.get" role="entry" annotation="org.springframework.web.bind.annotation.GetMapping"
+          channel="http" verb="GET" path-annotation="org.springframework.web.bind.annotation.RequestMapping"/>
+    <rule id="spring.jms.listener" role="entry" annotation="org.springframework.jms.annotation.JmsListener" channel="jms"/>
+    <rule id="spring.kafka.listener" role="entry" annotation="org.springframework.kafka.annotation.KafkaListener" channel="kafka"/>
+    <rule id="spring.scheduled" role="entry" annotation="org.springframework.scheduling.annotation.Scheduled" channel="schedule"/>
+
+    <!-- SQL carriers -->
+    <rule id="spring.jdbc.update" role="sql-carrier" method="org.springframework.jdbc.core.JdbcTemplate.update(java.lang.String,*)"
+          sql-arg="0" bind-args="1..*"/>
+    <rule id="spring.jdbc.execute" role="sql-carrier" method="org.springframework.jdbc.core.JdbcTemplate.execute(java.lang.String)"
+          sql-arg="0"/>
+    <rule id="spring.jdbc.batch-update" role="sql-carrier" method="org.springframework.jdbc.core.JdbcTemplate.batchUpdate(*)"
+          sql-arg="0"/>
+    <rule id="spring.jdbc.query" role="sql-carrier"
+          method="org.springframework.jdbc.core.JdbcTemplate.query|queryForObject|queryForList|queryForMap(java.lang.String,*)"
+          sql-arg="0"/>
+    <rule id="spring.jdbc.named.update" role="sql-carrier"
+          method="org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.update(java.lang.String,*)"
+          sql-arg="0" bind-style="named"/>
+    <rule id="jdbc.connection.prepare" role="sql-carrier" method="java.sql.Connection.prepareStatement|prepareCall(java.lang.String,*)"
+          sql-arg="0"/>
+    <rule id="jdbc.statement.execute" role="sql-carrier" method="java.sql.Statement.execute|executeUpdate|executeQuery(java.lang.String,*)"
+          sql-arg="0"/>
+
+    <!-- Routine calls -->
+    <rule id="spring.jdbc.simple-call" role="proc-call"
+          method="org.springframework.jdbc.core.simple.SimpleJdbcCall.withProcedureName(java.lang.String)" name-arg="0"/>
+
+    <!-- Sinks -->
+    <rule id="spring.data.save" role="sink" method="org.springframework.data.repository.CrudRepository.save|saveAll(*)"
+          target="entity-of-repository"/>
+    <rule id="spring.data.jpa.save-and-flush" role="sink"
+          method="org.springframework.data.jpa.repository.JpaRepository.saveAndFlush|saveAllAndFlush(*)" target="entity-of-repository"/>
+    <rule id="jpa.entity-manager.persist" role="sink" method="jakarta.persistence.EntityManager.persist|merge(*)"
+          target="entity-of-argument"/>
+
+    <!-- Passthroughs -->
+    <rule id="jdk.string.transform" role="passthrough"
+          method="java.lang.String.trim|strip|stripLeading|stripTrailing|toUpperCase|toLowerCase|intern|substring|replace|replaceAll|concat|formatted(*)"
+          from="receiver args" to="return"/>
+    <rule id="jdk.string.value-of" role="passthrough" method="java.lang.String.valueOf|format|join(*)" from="args" to="return"/>
+    <rule id="jdk.string-builder.append" role="passthrough" method="java.lang.StringBuilder.append|insert(*)"
+          from="receiver args" to="return"/>
+    <rule id="jdk.string-builder.to-string" role="passthrough" method="java.lang.StringBuilder.toString()"
+          from="receiver" to="return"/>
+    <rule id="jdk.objects.require-non-null" role="passthrough" method="java.util.Objects.requireNonNull|requireNonNullElse(*)"
+          from="arg:0" to="return"/>
+    <rule id="jdk.optional.wrap" role="passthrough" method="java.util.Optional.of|ofNullable(*)" from="args" to="return"/>
+    <rule id="jdk.optional.unwrap" role="passthrough" method="java.util.Optional.get|orElse|orElseThrow(*)"
+          from="receiver args" to="return"/>
+    <rule id="jdk.big-decimal.arithmetic" role="passthrough"
+          method="java.math.BigDecimal.add|subtract|multiply|divide|negate|abs|setScale|round(*)" from="receiver args" to="return"/>
+    <rule id="jdk.big-decimal.value-of" role="passthrough" method="java.math.BigDecimal.valueOf(*)" from="args" to="return"/>
+
+    <!-- Ignored calls -->
+    <rule id="slf4j.logger" role="ignore" method="org.slf4j.Logger.trace|debug|info|warn|error(*)"/>
+    <rule id="jdk.print-stream" role="ignore" method="java.io.PrintStream.print|println|printf(*)"/>
+</flow-catalog>

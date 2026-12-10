@@ -4,8 +4,11 @@
                 xmlns:xs="http://www.w3.org/2001/XMLSchema"
                 xmlns:map="http://www.w3.org/2005/xpath-functions/map"
                 xmlns:f="urn:direct-flow-java"
-                exclude-result-prefixes="xs f map"
+                xmlns:jv="urn:java-value-flow"
+                xmlns:fd="urn:flowdigger:ref"
+                exclude-result-prefixes="xs f map jv fd"
                 expand-text="yes">
+    <xsl:include href="java-values-direct-flow.xsl"/>
 
     <xsl:output method="xml" indent="yes" encoding="utf-8"/>
     <xsl:strip-space elements="*"/>
@@ -99,14 +102,19 @@
                 <xsl:if test="$source ne '' and $target ne ''">
                     <xsl:variable name="method" as="xs:string" select="normalize-space(@method)"/>
                     <xsl:variable name="via" as="xs:string" select="normalize-space(@via)"/>
-                    <xsl:variable name="id" as="xs:string" select="concat('java|', $op, '|', $source, '|', $target, '|', $method, '|', $via)"/>
+                    <xsl:variable name="id" as="xs:string" select="string-join(('java', $op,
+                            encode-for-uri($sourceFqn), encode-for-uri($targetFqn),
+                            encode-for-uri($method), encode-for-uri($via)), '|')"/>
                     <xsl:variable name="lineRefs" as="xs:string*" select="distinct-values(lines/line/@n[normalize-space(.) ne '']) ! normalize-space(.)"/>
                     <xsl:variable name="evidenceRefs" as="xs:string*">
-                        <xsl:for-each select="distinct-values(sources/source/@file[normalize-space(.) ne ''] ! normalize-space(.))">
-                            <xsl:variable name="fileRef" as="xs:string" select="normalize-space(.)"/>
+                        <xsl:for-each select="sources/source[@file[normalize-space(.) ne '']]">
+                            <xsl:variable name="fileRef" as="xs:string" select="normalize-space(@file)"/>
+                            <xsl:variable name="sourceLines" as="xs:string*"
+                                          select="if (line/@n) then distinct-values(line/@n ! normalize-space(.))
+                                                  else if (count(../source) = 1) then $lineRefs else ()"/>
                             <xsl:choose>
-                                <xsl:when test="exists($lineRefs)">
-                                    <xsl:for-each select="$lineRefs">
+                                <xsl:when test="exists($sourceLines)">
+                                    <xsl:for-each select="$sourceLines">
                                         <xsl:sort select="number(.)" data-type="number"/>
                                         <xsl:sequence select="concat($fileRef, '#L', .)"/>
                                     </xsl:for-each>
@@ -120,10 +128,24 @@
                     <direct-flow id="{$id}"
                                  source="{$source}"
                                  target="{$target}"
+                                 source-fqn="{$sourceFqn}"
+                                 target-fqn="{$targetFqn}"
                                  operation="{$op}"
                                  language="java"
                                  derivation-rule="java.expression.flow"
-                                 resolution-status="{if (starts-with($targetFqn, '__unresolved__.')) then 'UNRESOLVED' else 'PROVEN'}">
+                                 resolution-status="{if (starts-with($targetFqn, '__unresolved__.')) then 'UNRESOLVED'
+                                                     else if (@resolution-status = ('PROVEN', 'APPROXIMATE', 'UNRESOLVED'))
+                                                     then @resolution-status else 'APPROXIMATE'}">
+                        <xsl:if test="jv:component($sourceFqn) ne ''">
+                            <xsl:attribute name="component" select="jv:component($sourceFqn)"/>
+                        </xsl:if>
+                        <xsl:if test="$fd:system-id ne ''">
+                            <xsl:attribute name="kind" select="'call'"/>
+                            <xsl:variable name="source-ref" select="fd:java-class-ref($sourceFqn)"/>
+                            <xsl:variable name="target-ref" select="fd:java-class-ref($targetFqn)"/>
+                            <xsl:if test="exists($source-ref)"><xsl:attribute name="source-ref" select="$source-ref"/></xsl:if>
+                            <xsl:if test="exists($target-ref)"><xsl:attribute name="target-ref" select="$target-ref"/></xsl:if>
+                        </xsl:if>
                         <xsl:for-each-group select="$evidenceRefs" group-by=".">
                             <xsl:sort select="current-grouping-key()"/>
                             <evidence ref="{current-grouping-key()}"/>
@@ -134,6 +156,7 @@
                     </direct-flow>
                 </xsl:if>
             </xsl:for-each>
+            <xsl:call-template name="jv:emit"/>
         </direct-flows>
     </xsl:template>
 

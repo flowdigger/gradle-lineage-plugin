@@ -14,11 +14,18 @@
     <xsl:template match="/">
         <direct-flows-catalog>
             <xsl:variable name="all-flows" as="element(direct-flow)*"
-                          select="(collection($sql-uri)/direct-flows/direct-flow,
-                                   collection($java-uri)/direct-flows/direct-flow)"/>
+                          select="(collection($sql-uri)/(direct-flows|direct-flows-catalog|direct-flows-merged)/direct-flow,
+                                   collection($java-uri)/(direct-flows|direct-flows-catalog|direct-flows-merged)/direct-flow)"/>
             <xsl:for-each-group select="$all-flows" group-by="string(@id)">
                 <xsl:sort select="current-grouping-key()"/>
-                <xsl:copy-of select="current-group()[1]"/>
+                <xsl:variable name="sample" select="current-group()[1]"/>
+                <xsl:copy select="$sample">
+                    <xsl:copy-of select="$sample/@*, $sample/node()[not(self::evidence)]"/>
+                    <xsl:for-each-group select="current-group()/evidence" group-by="string(@ref)">
+                        <xsl:sort select="current-grouping-key()"/>
+                        <xsl:copy-of select="current-group()[1]"/>
+                    </xsl:for-each-group>
+                </xsl:copy>
             </xsl:for-each-group>
         </direct-flows-catalog>
     </xsl:template>

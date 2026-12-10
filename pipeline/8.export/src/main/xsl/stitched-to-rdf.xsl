@@ -16,6 +16,20 @@
                     <lin:target><xsl:value-of select="@target"/></lin:target>
                     <lin:operation><xsl:value-of select="@operation"/></lin:operation>
                     <lin:resolutionStatus><xsl:value-of select="@resolution-status"/></lin:resolutionStatus>
+                    <xsl:for-each select="evidence"><lin:evidence><xsl:value-of select="@ref"/></lin:evidence></xsl:for-each>
+                </rdf:Description>
+            </xsl:for-each>
+            <xsl:for-each select="declared-links/declared-link">
+                <xsl:sort select="@id"/>
+                <rdf:Description rdf:about="{concat('urn:lineage:declaration:', encode-for-uri(@id))}">
+                    <lin:source><xsl:value-of select="@source"/></lin:source>
+                    <lin:target><xsl:value-of select="@target"/></lin:target>
+                    <lin:operation>declared-distribution</lin:operation>
+                    <lin:resolutionStatus><xsl:value-of select="@resolution-status"/></lin:resolutionStatus>
+                    <lin:sourceResolution><xsl:value-of select="@source-resolution"/></lin:sourceResolution>
+                    <lin:targetResolution><xsl:value-of select="@target-resolution"/></lin:targetResolution>
+                    <lin:applications><xsl:value-of select="@applications"/></lin:applications>
+                    <xsl:for-each select="evidence"><lin:evidence><xsl:value-of select="@ref"/></lin:evidence></xsl:for-each>
                 </rdf:Description>
             </xsl:for-each>
         </rdf:RDF>

@@ -47,6 +47,10 @@ def parse_graphml(path: Path) -> dict:
                 edge_payload["label"] = value
             elif key == "database":
                 edge_payload["database"] = value
+            elif key in ("kind", "resolution", "sourceResolution", "targetResolution"):
+                edge_payload[key] = value
+            elif key == "evidence":
+                edge_payload["evidence"] = [ref for ref in value.split("|") if ref]
         edges.append(edge_payload)
 
     return {

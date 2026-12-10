@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ast source="LineageApplication.java" entryRule="compilationunit">
+  <r name="compilationunit">
+    <r name="packageDeclaration">
+      <t type="PACKAGE" line="1" column="0">
+package</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="8">
+name</t>
+        </r>
+        <t type="DOT" line="1" column="12">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="13">
+jurgenei</t>
+        </r>
+        <t type="DOT" line="1" column="21">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="22">
+example</t>
+        </r>
+        <t type="DOT" line="1" column="29">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="30">
+lineage</t>
+        </r>
+      </r>
+      <t type="SEMI" line="1" column="37">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="3" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="3" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="3" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="27">
+boot</t>
+        </r>
+        <t type="DOT" line="3" column="31">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="32">
+SpringApplication</t>
+        </r>
+      </r>
+      <t type="SEMI" line="3" column="49">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="4" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="4" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="4" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="27">
+boot</t>
+        </r>
+        <t type="DOT" line="4" column="31">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="32">
+autoconfigure</t>
+        </r>
+        <t type="DOT" line="4" column="45">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="46">
+SpringBootApplication</t>
+        </r>
+      </r>
+      <t type="SEMI" line="4" column="67">
+;</t>
+    </r>
+    <r name="typeDeclaration">
+      <r name="classOrInterfaceModifier">
+        <r name="annotation">
+          <t type="AT" line="6" column="0">
+@</t>
+          <r name="qualifiedName">
+            <r name="identifier">
+              <t type="IDENTIFIER" line="6" column="1">
+SpringBootApplication</t>
+            </r>
+          </r>
+        </r>
+      </r>
+      <r name="classOrInterfaceModifier">
+        <t type="PUBLIC" line="7" column="0">
+public</t>
+      </r>
+      <r name="classDeclaration">
+        <t type="CLASS" line="7" column="7">
+class</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="7" column="13">
+LineageApplication</t>
+        </r>
+        <r name="classBody">
+          <t type="LBRACE" line="7" column="32">
+{</t>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PUBLIC" line="9" column="4">
+public</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="STATIC" line="9" column="11">
+static</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="methodDeclaration">
+                <r name="typeTypeOrVoid">
+                  <t type="VOID" line="9" column="18">
+void</t>
+                </r>
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="9" column="23">
+main</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="9" column="27">
+(</t>
+                  <r name="formalParameter">
+                    <r name="typeType">
+                      <r name="classOrInterfaceType">
+                        <r name="classType">
+                          <r name="typeIdentifier">
+                            <t type="IDENTIFIER" line="9" column="28">
+String</t>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="LBRACK" line="9" column="34">
+[</t>
+                      <t type="RBRACK" line="9" column="35">
+]</t>
+                    </r>
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="9" column="37">
+args</t>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="9" column="41">
+)</t>
+                </r>
+                <r name="methodBody">
+                  <r name="block">
+                    <t type="LBRACE" line="9" column="43">
+{</t>
+                    <r name="blockStatement">
+                      <r name="statement">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <r name="identifier">
+                                <t type="IDENTIFIER" line="10" column="8">
+SpringApplication</t>
+                              </r>
+                            </r>
+                          </r>
+                          <t type="DOT" line="10" column="25">
+.</t>
+                          <r name="methodCall">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="10" column="26">
+run</t>
+                            </r>
+                            <r name="arguments">
+                              <t type="LPAREN" line="10" column="29">
+(</t>
+                              <r name="expressionList">
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="typeTypeOrVoid">
+                                      <r name="typeType">
+                                        <r name="classOrInterfaceType">
+                                          <r name="classType">
+                                            <r name="typeIdentifier">
+                                              <t type="IDENTIFIER" line="10" column="30">
+LineageApplication</t>
+                                            </r>
+                                          </r>
+                                        </r>
+                                      </r>
+                                    </r>
+                                    <t type="DOT" line="10" column="48">
+.</t>
+                                    <t type="CLASS" line="10" column="49">
+class</t>
+                                  </r>
+                                </r>
+                                <t type="COMMA" line="10" column="54">
+,</t>
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="10" column="56">
+args</t>
+                                    </r>
+                                  </r>
+                                </r>
+                              </r>
+                              <t type="RPAREN" line="10" column="60">
+)</t>
+                            </r>
+                          </r>
+                        </r>
+                        <t type="SEMI" line="10" column="61">
+;</t>
+                      </r>
+                    </r>
+                    <t type="RBRACE" line="11" column="4">
+}</t>
+                  </r>
+                </r>
+              </r>
+            </r>
+          </r>
+          <t type="RBRACE" line="12" column="0">
+}</t>
+        </r>
+      </r>
+    </r>
+    <t type="EOF" line="13" column="0">
+&lt;EOF&gt;</t>
+  </r>
+</ast>

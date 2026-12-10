@@ -42,14 +42,16 @@
 
     <xsl:function name="c:procedure-containers" as="element()*">
         <xsl:param name="doc" as="document-node()"/>
-        <xsl:sequence select="if (exists($doc/lineage/procedure))
-                              then $doc/lineage/procedure
-                              else $doc/lineage"/>
+        <xsl:sequence select="$doc/lineage//procedure[
+                lower-case(normalize-space((@schema, ancestor::lineage/@schema)[1])) = lower-case(normalize-space($schema-name))
+                or normalize-space($schema-name) = '']"/>
     </xsl:function>
 
     <xsl:function name="c:view-containers" as="element()*">
         <xsl:param name="doc" as="document-node()"/>
-        <xsl:sequence select="$doc/lineage/view"/>
+        <xsl:sequence select="$doc/lineage/view[
+                lower-case(normalize-space((@schema, ancestor::lineage/@schema)[1])) = lower-case(normalize-space($schema-name))
+                or normalize-space($schema-name) = '']"/>
     </xsl:function>
 
     <xsl:function name="c:procedure-name" as="xs:string">
@@ -115,6 +117,9 @@
                       select="$doc//call/@schema ! lower-case(normalize-space(.))"/>
         <xsl:sequence select="
             if ($schema-lc = '') then true()
+            else if ($doc/lineage/(.//procedure | view)/@schema)
+                 then exists($doc/lineage/(.//procedure | view)[lower-case(normalize-space(@schema)) = $schema-lc])
+            else if ($doc/lineage/@schema) then lower-case(normalize-space($doc/lineage/@schema)) = $schema-lc
             else contains('/' || $uri || '/', '/' || $schema-lc || '/')
                  or (some $p in $procedure-refs satisfies starts-with($p, $prefix))
                  or (some $t in $table-refs satisfies starts-with($t, $prefix))
@@ -123,12 +128,7 @@
 
     <xsl:function name="c:safe-collection" as="document-node()*">
         <xsl:param name="uri" as="xs:string"/>
-        <xsl:try>
-            <xsl:sequence select="collection($uri)"/>
-            <xsl:catch errors="*">
-                <xsl:sequence select="()"/>
-            </xsl:catch>
-        </xsl:try>
+        <xsl:sequence select="collection($uri)"/>
     </xsl:function>
 
     <xsl:function name="c:docs-for-schema" as="document-node()*">
@@ -138,13 +138,7 @@
 
         <xsl:variable name="primary-uri" select="c:collection-uri($context, $input-uri)" as="xs:string"/>
         <xsl:variable name="primary-docs" select="c:safe-collection($primary-uri)" as="document-node()*"/>
-        <xsl:variable name="fallback-uri"
-                      select="c:parent-dir-uri($input-uri) || '?select=*.' || $ext || ';recurse=yes;on-error=ignore'"
-                      as="xs:string"/>
-        <xsl:variable name="resolved-docs"
-                      select="if (exists($primary-docs)) then $primary-docs else c:safe-collection($fallback-uri)"
-                      as="document-node()*"/>
-        <xsl:sequence select="$resolved-docs[c:schema-matches-doc(., $schema)]"/>
+        <xsl:sequence select="$primary-docs[c:schema-matches-doc(., $schema)]"/>
     </xsl:function>
 
 </xsl:stylesheet>

@@ -1,0 +1,565 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ast source="JdbcRawCustomerRepository.java" entryRule="compilationunit">
+  <r name="compilationunit">
+    <r name="packageDeclaration">
+      <t type="PACKAGE" line="1" column="0">
+package</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="8">
+name</t>
+        </r>
+        <t type="DOT" line="1" column="12">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="13">
+jurgenei</t>
+        </r>
+        <t type="DOT" line="1" column="21">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="22">
+example</t>
+        </r>
+        <t type="DOT" line="1" column="29">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="30">
+lineage</t>
+        </r>
+        <t type="DOT" line="1" column="37">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="1" column="38">
+intake</t>
+        </r>
+      </r>
+      <t type="SEMI" line="1" column="44">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="3" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="7">
+java</t>
+        </r>
+        <t type="DOT" line="3" column="11">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="12">
+math</t>
+        </r>
+        <t type="DOT" line="3" column="16">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="3" column="17">
+BigDecimal</t>
+        </r>
+      </r>
+      <t type="SEMI" line="3" column="27">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="4" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="4" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="4" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="27">
+jdbc</t>
+        </r>
+        <t type="DOT" line="4" column="31">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="32">
+core</t>
+        </r>
+        <t type="DOT" line="4" column="36">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="4" column="37">
+JdbcTemplate</t>
+        </r>
+      </r>
+      <t type="SEMI" line="4" column="49">
+;</t>
+    </r>
+    <r name="importDeclaration">
+      <t type="IMPORT" line="5" column="0">
+import</t>
+      <r name="qualifiedName">
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="7">
+org</t>
+        </r>
+        <t type="DOT" line="5" column="10">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="11">
+springframework</t>
+        </r>
+        <t type="DOT" line="5" column="26">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="27">
+stereotype</t>
+        </r>
+        <t type="DOT" line="5" column="37">
+.</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="5" column="38">
+Repository</t>
+        </r>
+      </r>
+      <t type="SEMI" line="5" column="48">
+;</t>
+    </r>
+    <r name="typeDeclaration">
+      <r name="classOrInterfaceModifier">
+        <r name="annotation">
+          <t type="AT" line="7" column="0">
+@</t>
+          <r name="qualifiedName">
+            <r name="identifier">
+              <t type="IDENTIFIER" line="7" column="1">
+Repository</t>
+            </r>
+          </r>
+        </r>
+      </r>
+      <r name="classOrInterfaceModifier">
+        <t type="PUBLIC" line="8" column="0">
+public</t>
+      </r>
+      <r name="classDeclaration">
+        <t type="CLASS" line="8" column="7">
+class</t>
+        <r name="identifier">
+          <t type="IDENTIFIER" line="8" column="13">
+JdbcRawCustomerRepository</t>
+        </r>
+        <t type="IMPLEMENTS" line="8" column="39">
+implements</t>
+        <r name="typeList">
+          <r name="typeType">
+            <r name="classOrInterfaceType">
+              <r name="classType">
+                <r name="typeIdentifier">
+                  <t type="IDENTIFIER" line="8" column="50">
+RawCustomerRepository</t>
+                </r>
+              </r>
+            </r>
+          </r>
+        </r>
+        <r name="classBody">
+          <t type="LBRACE" line="8" column="72">
+{</t>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="10" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="STATIC" line="10" column="12">
+static</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="FINAL" line="10" column="19">
+final</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="classOrInterfaceType">
+                    <r name="classType">
+                      <r name="typeIdentifier">
+                        <t type="IDENTIFIER" line="10" column="25">
+String</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="10" column="32">
+INSERT_SQL</t>
+                      </r>
+                    </r>
+                    <t type="ASSIGN" line="10" column="43">
+=</t>
+                    <r name="variableInitializer">
+                      <r name="expression">
+                        <r name="primary">
+                          <r name="literal">
+                            <t type="TEXT_BLOCK" line="10" column="45">
+"""
+            insert into raw_customer (customer_id, customer_name, city, annual_revenue)
+            values (?, ?, ?, ?)"""</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="12" column="34">
+;</t>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PRIVATE" line="14" column="4">
+private</t>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="FINAL" line="14" column="12">
+final</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="fieldDeclaration">
+                <r name="typeType">
+                  <r name="classOrInterfaceType">
+                    <r name="classType">
+                      <r name="typeIdentifier">
+                        <t type="IDENTIFIER" line="14" column="18">
+JdbcTemplate</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <r name="variableDeclarators">
+                  <r name="variableDeclarator">
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="14" column="31">
+jdbcTemplate</t>
+                      </r>
+                    </r>
+                  </r>
+                </r>
+                <t type="SEMI" line="14" column="43">
+;</t>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PUBLIC" line="16" column="4">
+public</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="constructorDeclaration">
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="16" column="11">
+JdbcRawCustomerRepository</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="16" column="36">
+(</t>
+                  <r name="formalParameter">
+                    <r name="typeType">
+                      <r name="classOrInterfaceType">
+                        <r name="classType">
+                          <r name="typeIdentifier">
+                            <t type="IDENTIFIER" line="16" column="37">
+JdbcTemplate</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="16" column="50">
+jdbcTemplate</t>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="16" column="62">
+)</t>
+                </r>
+                <r name="block">
+                  <t type="LBRACE" line="16" column="64">
+{</t>
+                  <r name="blockStatement">
+                    <r name="statement">
+                      <r name="expression">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <t type="THIS" line="17" column="8">
+this</t>
+                            </r>
+                          </r>
+                          <t type="DOT" line="17" column="12">
+.</t>
+                          <r name="identifier">
+                            <t type="IDENTIFIER" line="17" column="13">
+jdbcTemplate</t>
+                          </r>
+                        </r>
+                        <t type="ASSIGN" line="17" column="26">
+=</t>
+                        <r name="expression">
+                          <r name="primary">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="17" column="28">
+jdbcTemplate</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <t type="SEMI" line="17" column="40">
+;</t>
+                    </r>
+                  </r>
+                  <t type="RBRACE" line="18" column="4">
+}</t>
+                </r>
+              </r>
+            </r>
+          </r>
+          <r name="classBodyDeclaration">
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <r name="annotation">
+                  <t type="AT" line="20" column="4">
+@</t>
+                  <r name="qualifiedName">
+                    <r name="identifier">
+                      <t type="IDENTIFIER" line="20" column="5">
+Override</t>
+                    </r>
+                  </r>
+                </r>
+              </r>
+            </r>
+            <r name="modifier">
+              <r name="classOrInterfaceModifier">
+                <t type="PUBLIC" line="21" column="4">
+public</t>
+              </r>
+            </r>
+            <r name="memberDeclaration">
+              <r name="methodDeclaration">
+                <r name="typeTypeOrVoid">
+                  <t type="VOID" line="21" column="11">
+void</t>
+                </r>
+                <r name="identifier">
+                  <t type="IDENTIFIER" line="21" column="16">
+insert</t>
+                </r>
+                <r name="formalParameters">
+                  <t type="LPAREN" line="21" column="22">
+(</t>
+                  <r name="formalParameter">
+                    <r name="typeType">
+                      <r name="classOrInterfaceType">
+                        <r name="classType">
+                          <r name="typeIdentifier">
+                            <t type="IDENTIFIER" line="21" column="23">
+String</t>
+                          </r>
+                        </r>
+                      </r>
+                    </r>
+                    <r name="variableDeclaratorId">
+                      <r name="identifier">
+                        <t type="IDENTIFIER" line="21" column="30">
+customerId</t>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="COMMA" line="21" column="40">
+,</t>
+                  <r name="formalParameterList">
+                    <r name="formalParameter">
+                      <r name="typeType">
+                        <r name="classOrInterfaceType">
+                          <r name="classType">
+                            <r name="typeIdentifier">
+                              <t type="IDENTIFIER" line="21" column="42">
+String</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <r name="variableDeclaratorId">
+                        <r name="identifier">
+                          <t type="IDENTIFIER" line="21" column="49">
+customerName</t>
+                        </r>
+                      </r>
+                    </r>
+                    <t type="COMMA" line="21" column="61">
+,</t>
+                    <r name="formalParameter">
+                      <r name="typeType">
+                        <r name="classOrInterfaceType">
+                          <r name="classType">
+                            <r name="typeIdentifier">
+                              <t type="IDENTIFIER" line="21" column="63">
+String</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <r name="variableDeclaratorId">
+                        <r name="identifier">
+                          <t type="IDENTIFIER" line="21" column="70">
+city</t>
+                        </r>
+                      </r>
+                    </r>
+                    <t type="COMMA" line="21" column="74">
+,</t>
+                    <r name="formalParameter">
+                      <r name="typeType">
+                        <r name="classOrInterfaceType">
+                          <r name="classType">
+                            <r name="typeIdentifier">
+                              <t type="IDENTIFIER" line="21" column="76">
+BigDecimal</t>
+                            </r>
+                          </r>
+                        </r>
+                      </r>
+                      <r name="variableDeclaratorId">
+                        <r name="identifier">
+                          <t type="IDENTIFIER" line="21" column="87">
+annualRevenue</t>
+                        </r>
+                      </r>
+                    </r>
+                  </r>
+                  <t type="RPAREN" line="21" column="100">
+)</t>
+                </r>
+                <r name="methodBody">
+                  <r name="block">
+                    <t type="LBRACE" line="21" column="102">
+{</t>
+                    <r name="blockStatement">
+                      <r name="statement">
+                        <r name="expression">
+                          <r name="expression">
+                            <r name="primary">
+                              <r name="identifier">
+                                <t type="IDENTIFIER" line="22" column="8">
+jdbcTemplate</t>
+                              </r>
+                            </r>
+                          </r>
+                          <t type="DOT" line="22" column="20">
+.</t>
+                          <r name="methodCall">
+                            <r name="identifier">
+                              <t type="IDENTIFIER" line="22" column="21">
+update</t>
+                            </r>
+                            <r name="arguments">
+                              <t type="LPAREN" line="22" column="27">
+(</t>
+                              <r name="expressionList">
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="22" column="28">
+INSERT_SQL</t>
+                                    </r>
+                                  </r>
+                                </r>
+                                <t type="COMMA" line="22" column="38">
+,</t>
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="22" column="40">
+customerId</t>
+                                    </r>
+                                  </r>
+                                </r>
+                                <t type="COMMA" line="22" column="50">
+,</t>
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="22" column="52">
+customerName</t>
+                                    </r>
+                                  </r>
+                                </r>
+                                <t type="COMMA" line="22" column="64">
+,</t>
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="22" column="66">
+city</t>
+                                    </r>
+                                  </r>
+                                </r>
+                                <t type="COMMA" line="22" column="70">
+,</t>
+                                <r name="expression">
+                                  <r name="primary">
+                                    <r name="identifier">
+                                      <t type="IDENTIFIER" line="22" column="72">
+annualRevenue</t>
+                                    </r>
+                                  </r>
+                                </r>
+                              </r>
+                              <t type="RPAREN" line="22" column="85">
+)</t>
+                            </r>
+                          </r>
+                        </r>
+                        <t type="SEMI" line="22" column="86">
+;</t>
+                      </r>
+                    </r>
+                    <t type="RBRACE" line="23" column="4">
+}</t>
+                  </r>
+                </r>
+              </r>
+            </r>
+          </r>
+          <t type="RBRACE" line="24" column="0">
+}</t>
+        </r>
+      </r>
+    </r>
+    <t type="EOF" line="25" column="0">
+&lt;EOF&gt;</t>
+  </r>
+</ast>

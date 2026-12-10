@@ -25,8 +25,21 @@
                       select="c:docs-for-schema(., $input-uri, $schema-name)"
                       as="document-node()*"/>
         <xsl:variable name="first-uri" select="string((for $d in $docs return document-uri($d))[1])" as="xs:string"/>
-        <xsl:variable name="procedures" select="for $d in $docs return c:procedure-containers($d)" as="element()*"/>
-        <xsl:variable name="views" select="for $d in $docs return c:view-containers($d)" as="element()*"/>
+        <xsl:variable name="procedures" as="element()*">
+            <xsl:for-each-group select="for $d in $docs return c:procedure-containers($d)" group-by="lower-case(@name)">
+                <xsl:for-each select="current-group()[1]">
+                    <xsl:copy>
+                        <xsl:copy-of select="@*"/>
+                        <xsl:copy-of select="current-group()/node()"/>
+                    </xsl:copy>
+                </xsl:for-each>
+            </xsl:for-each-group>
+        </xsl:variable>
+        <xsl:variable name="views" as="element()*">
+            <xsl:for-each-group select="for $d in $docs return c:view-containers($d)" group-by="lower-case(@name)">
+                <xsl:sequence select="current-group()[1]"/>
+            </xsl:for-each-group>
+        </xsl:variable>
 
 
         <xsl:variable name="resolved-schema"

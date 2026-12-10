@@ -40,6 +40,9 @@
                       select="$doc//call/@schema ! lower-case(normalize-space(.))"/>
         <xsl:sequence select="
             if ($schema-lc = '') then true()
+            else if ($doc/lineage/(.//procedure | view)/@schema)
+                 then exists($doc/lineage/(.//procedure | view)[lower-case(normalize-space(@schema)) = $schema-lc])
+            else if ($doc/lineage/@schema) then lower-case(normalize-space($doc/lineage/@schema)) = $schema-lc
             else contains('/' || $uri || '/', '/' || $schema-lc || '/')
                  or (some $p in $procedure-refs satisfies starts-with($p, $prefix))
                  or (some $t in $table-refs satisfies starts-with($t, $prefix))
@@ -48,12 +51,7 @@
 
     <xsl:function name="fn:safe-collection" as="document-node()*">
         <xsl:param name="uri" as="xs:string"/>
-        <xsl:try>
-            <xsl:sequence select="collection($uri)"/>
-            <xsl:catch errors="*">
-                <xsl:sequence select="()"/>
-            </xsl:catch>
-        </xsl:try>
+        <xsl:sequence select="collection($uri)"/>
     </xsl:function>
     <!--
         Toplevel Scan all procedures
@@ -62,32 +60,40 @@
         <xsl:variable name="primary-collection"
                       select="concat($collection, '?on-error=ignore;recurse=yes;select=', $select-pattern)"/>
         <xsl:variable name="primary-docs" select="fn:safe-collection($primary-collection)" as="document-node()*"/>
-        <xsl:variable name="fallback-collection"
-                      select="concat(fn:parent-dir-uri($collection), '?on-error=ignore;recurse=yes;select=', $select-pattern)"/>
-        <xsl:variable name="resolved-docs"
-                      select="if (exists($primary-docs)) then $primary-docs else fn:safe-collection($fallback-collection)"
-                      as="document-node()*"/>
-        <xsl:variable name="docs" select="$resolved-docs[fn:schema-matches-doc(., $schema)]" as="document-node()*"/>
-        <xsl:variable name="currentDate" select="xs:string(current-dateTime())"/>
-        <xsl:variable name="currentDateFmt" select="replace(normalize-space($currentDate),
-            '^(\d{2})-(\d{2})-(\d{4})\s+(.*)','$3-$1-$2T$4Z')"/>
-<!--        <xsl:variable name="procedures" select="$docs/g:ast/l:lineage-sequence[@type='procedure']"/>-->
-        <xsl:variable name="procedures" select="$docs//procedure"/>
+        <xsl:variable name="docs" select="$primary-docs[fn:schema-matches-doc(., $schema)]" as="document-node()*"/>
+        <xsl:variable name="procedures" as="element(procedure)*">
+            <xsl:for-each-group select="$docs//procedure[
+                    lower-case(normalize-space((@schema, ancestor::lineage/@schema)[1])) = lower-case(normalize-space($schema))
+                    or normalize-space($schema) = '']" group-by="lower-case(@name)">
+                <xsl:for-each select="current-group()[1]">
+                    <xsl:variable name="combined" as="element(lineage)">
+                        <lineage>
+                            <xsl:copy-of select="ancestor::lineage[1]/@*"/>
+                            <xsl:copy>
+                                <xsl:copy-of select="@*"/>
+                                <xsl:copy-of select="current-group()/node()"/>
+                            </xsl:copy>
+                        </lineage>
+                    </xsl:variable>
+                    <xsl:sequence select="$combined/procedure"/>
+                </xsl:for-each>
+            </xsl:for-each-group>
+        </xsl:variable>
 
         <l:procedures xmlns:l="urn:xmlast:lineage"
                       schema="{$schema}"
                       collection="{$collection}"
-                      creation-date="{$currentDateFmt}"
                       count="{count($procedures)}">
 
             <xsl:for-each select="$procedures">
                 <xsl:sort select="@name"/>
                 <xsl:variable name="name" select="@name"/>
                 <xsl:variable name="calls" select=".//call"/>
-                <xsl:variable name="called-by" select="$procedures[.//call[@name = $name]]"/>
+                <xsl:variable name="called-by" select="$procedures[.//call[@procedure = $name]]"/>
 
                 <l:procedure name="{$name}">
-                    <xsl:copy-of select="ancestor::*/@* except ancestor::*/@entryRule"/>
+                    <xsl:copy-of select="ancestor::lineage[1]/@* except
+                            (ancestor::lineage[1]/@entryRule, ancestor::lineage[1]/@schema)"/>
                     <xsl:variable name="tos">
                         <xsl:for-each select=".//*[./to]">
                             <to name="{./to/@name}">
@@ -129,7 +135,7 @@
 
                     <xsl:if test="$calls">
                         <l:calls>
-                            <xsl:for-each-group select="$calls" group-by="string-join((@name,@package),'.')">
+                            <xsl:for-each-group select="$calls" group-by="string-join((@schema, @procedure), '.')">
                                 <xsl:variable name="first" select="current-group()[1]"/>
                                 <l:call>
                                     <xsl:copy-of select="$first/@* except $first/@type"/>
@@ -139,7 +145,7 @@
                     </xsl:if>
                     <xsl:if test="$called-by">
                         <l:called-by>
-                            <xsl:for-each-group select="$called-by" group-by="string-join((@name,@package),'.')">
+                            <xsl:for-each-group select="$called-by" group-by="@name">
                                 <xsl:variable name="first" select="current-group()[1]"/>
                                 <l:procedure>
                                     <xsl:copy-of select="$first/@* except $first/@type"/>

@@ -100,6 +100,9 @@
                       select="$doc//call/@schema ! lower-case(normalize-space(.))"/>
         <xsl:sequence select="
             if ($schema-lc = '') then true()
+            else if ($doc/lineage/(.//procedure | view)/@schema)
+                 then exists($doc/lineage/(.//procedure | view)[lower-case(normalize-space(@schema)) = $schema-lc])
+            else if ($doc/lineage/@schema) then lower-case(normalize-space($doc/lineage/@schema)) = $schema-lc
             else contains('/' || $uri || '/', '/' || $schema-lc || '/')
                  or (some $p in $procedure-refs satisfies starts-with($p, $prefix))
                  or (some $t in $table-refs satisfies starts-with($t, $prefix))
@@ -108,12 +111,7 @@
 
     <xsl:function name="f:safe-collection" as="document-node()*">
         <xsl:param name="uri" as="xs:string"/>
-        <xsl:try>
-            <xsl:sequence select="collection($uri)"/>
-            <xsl:catch errors="*">
-                <xsl:sequence select="()"/>
-            </xsl:catch>
-        </xsl:try>
+        <xsl:sequence select="collection($uri)"/>
     </xsl:function>
 
     <!--~
@@ -254,10 +252,31 @@
         Returns: A sequence of procedure name strings.
     -->
     <xsl:function name="f:called-procedures" as="xs:string*">
-        <xsl:param name="procedure" as="element()"/>
+        <xsl:param name="procedure" as="element()?"/>
         <xsl:param name="schema" as="xs:string"/>
         <!-- Extract procedure names from call elements, filtering out system schemas like dbms_output, utils, etc. -->
-        <xsl:sequence select="$procedure/call[@schema = '' or @schema = $schema]/@procedure ! normalize-space(.)"/>
+        <xsl:sequence select="$procedure/call[not(@resolution-status = 'UNRESOLVED')]
+                [not(@schema) or @schema = '' or lower-case(@schema) = lower-case($schema)]/@procedure ! normalize-space(.)"/>
+    </xsl:function>
+
+    <xsl:function name="f:reachable" as="xs:string*">
+        <xsl:param name="pending" as="xs:string*"/>
+        <xsl:param name="procedures" as="element()*"/>
+        <xsl:param name="seen" as="xs:string*"/>
+        <xsl:param name="schema" as="xs:string"/>
+        <xsl:choose>
+            <xsl:when test="empty($pending)">
+                <xsl:sequence select="distinct-values($seen)"/>
+            </xsl:when>
+            <xsl:when test="$pending[1] = $seen">
+                <xsl:sequence select="f:reachable(tail($pending), $procedures, $seen, $schema)"/>
+            </xsl:when>
+            <xsl:otherwise>
+                <xsl:sequence select="f:reachable((tail($pending),
+                        f:called-procedures($procedures[@name = $pending[1]][1], $schema)),
+                        $procedures, ($seen, $pending[1]), $schema)"/>
+            </xsl:otherwise>
+        </xsl:choose>
     </xsl:function>
 
     <!--~
@@ -270,27 +289,26 @@
         <xsl:variable name="effective-schema" select="if (normalize-space($schema-name)) then $schema-name else $detected-schema" as="xs:string"/>
         <xsl:variable name="primary-uri" select="f:collection-uri(., $input-uri)" as="xs:string"/>
         <xsl:variable name="primary-docs" select="f:safe-collection($primary-uri)" as="document-node()*"/>
-        <xsl:variable name="fallback-uri"
-                      select="f:parent-dir-uri($input-uri) || '?select=*.xir;recurse=yes;on-error=ignore'"
-                      as="xs:string"/>
-        <xsl:variable name="resolved-docs"
-                      select="if (exists($primary-docs)) then $primary-docs else f:safe-collection($fallback-uri)"
-                      as="document-node()*"/>
         <xsl:variable name="docs"
-                      select="$resolved-docs[f:schema-matches-doc(., $effective-schema)]"
+                      select="$primary-docs[f:schema-matches-doc(., $effective-schema)]"
                       as="document-node()*"/>
 
         <!-- Extract all procedures from all documents -->
         <xsl:variable name="all-procedures" as="element()*">
-            <xsl:for-each select="$docs">
-                <xsl:for-each select="lineage/procedure">
+            <xsl:for-each-group select="$docs/lineage//procedure[
+                    lower-case(normalize-space((@schema, ancestor::lineage/@schema)[1])) = lower-case($effective-schema)
+                    or $effective-schema = '']" group-by="lower-case(@name)">
+                <xsl:for-each select="current-group()[1]">
                     <xsl:copy>
                         <xsl:copy-of select="@*"/>
                         <xsl:attribute name="__schema" select="$effective-schema"/>
-                        <xsl:copy-of select="node()"/>
+                        <xsl:if test="count(distinct-values(current-group()/@signature)) gt 1">
+                            <xsl:attribute name="__overloaded">true</xsl:attribute>
+                        </xsl:if>
+                        <xsl:copy-of select="current-group()/node()"/>
                     </xsl:copy>
                 </xsl:for-each>
-            </xsl:for-each>
+            </xsl:for-each-group>
         </xsl:variable>
 
         <!-- Find all procedures that are called by someone -->
@@ -310,13 +328,21 @@
         </xsl:variable>
 
         <calls schema="{$effective-schema}">
-            <xsl:for-each select="$root-procedures">
-                <xsl:call-template name="build-call-tree">
-                    <xsl:with-param name="procedure" select="."/>
-                    <xsl:with-param name="all-procedures" select="$all-procedures"/>
-                    <xsl:with-param name="schema" select="$effective-schema"/>
-                </xsl:call-template>
-            </xsl:for-each>
+            <xsl:iterate select="($root-procedures, $all-procedures[not(@name = $root-procedures/@name)])">
+                <xsl:param name="covered" as="xs:string*" select="()"/>
+                <xsl:if test="not(@name = $covered)">
+                    <xsl:call-template name="build-call-tree">
+                        <xsl:with-param name="procedure" select="."/>
+                        <xsl:with-param name="all-procedures" select="$all-procedures"/>
+                        <xsl:with-param name="schema" select="$effective-schema"/>
+                        <xsl:with-param name="visited" select="()"/>
+                    </xsl:call-template>
+                </xsl:if>
+                <xsl:next-iteration>
+                    <xsl:with-param name="covered"
+                            select="f:reachable((string(@name)), $all-procedures, $covered, $effective-schema)"/>
+                </xsl:next-iteration>
+            </xsl:iterate>
         </calls>
     </xsl:template>
 
@@ -332,20 +358,38 @@
         <xsl:param name="procedure" as="element()"/>
         <xsl:param name="all-procedures" as="element()*"/>
         <xsl:param name="schema" as="xs:string"/>
+        <xsl:param name="visited" as="xs:string*"/>
+        <xsl:param name="resolution" as="xs:string" select="''"/>
 
         <xsl:variable name="proc-name" select="normalize-space($procedure/@name)" as="xs:string"/>
         <xsl:variable name="called-proc-names" select="f:called-procedures($procedure, $schema)" as="xs:string*"/>
 
         <call name="{$proc-name}">
-            <!-- Recursively build trees for each called procedure -->
-            <xsl:for-each select="$all-procedures[@__schema = $schema][@name = $called-proc-names]">
-                <xsl:sort select="@name"/>
-                <xsl:call-template name="build-call-tree">
-                    <xsl:with-param name="procedure" select="."/>
-                    <xsl:with-param name="all-procedures" select="$all-procedures"/>
-                    <xsl:with-param name="schema" select="$schema"/>
-                </xsl:call-template>
-            </xsl:for-each>
+            <xsl:if test="$resolution ne ''">
+                <xsl:attribute name="resolution-status" select="$resolution"/>
+            </xsl:if>
+            <xsl:choose>
+                <xsl:when test="$proc-name = $visited">
+                    <xsl:attribute name="recursive">true</xsl:attribute>
+                </xsl:when>
+                <xsl:otherwise>
+                    <xsl:for-each select="$all-procedures[@__schema = $schema][@name = $called-proc-names]">
+                        <xsl:sort select="@name"/>
+                        <xsl:variable name="name" select="string(@name)"/>
+                        <xsl:call-template name="build-call-tree">
+                            <xsl:with-param name="procedure" select="."/>
+                            <xsl:with-param name="all-procedures" select="$all-procedures"/>
+                            <xsl:with-param name="schema" select="$schema"/>
+                            <xsl:with-param name="visited" select="($visited, $proc-name)"/>
+                            <xsl:with-param name="resolution"
+                                    select="if (@__overloaded = 'true') then 'APPROXIMATE'
+                                            else if (exists($procedure/call[@procedure = $name]
+                                            [not(@resolution-status = ('APPROXIMATE', 'UNRESOLVED'))]))
+                                            then '' else 'APPROXIMATE'"/>
+                        </xsl:call-template>
+                    </xsl:for-each>
+                </xsl:otherwise>
+            </xsl:choose>
         </call>
     </xsl:template>
 
